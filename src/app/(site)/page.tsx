@@ -90,7 +90,23 @@ export default async function HomePage() {
         )}
       </section>
 
-      <section className="border-l-2 border-teal py-8 pl-5">
+      <section className="mt-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-sm border border-rust bg-surface px-6 py-5">
+        <div>
+          <h2 className="font-display text-xl">Break my pipeline</h2>
+          <p className="mt-1 max-w-[52ch] text-sm text-muted">
+            Sabotage a real data pipeline in your browser, then watch an AI agent track down what
+            you did and fix it.
+          </p>
+        </div>
+        <Link
+          href="/break-my-pipeline"
+          className="inline-flex items-center rounded-sm bg-rust px-5 py-2.5 text-sm font-semibold text-ground"
+        >
+          Try to stump it →
+        </Link>
+      </section>
+
+      <section className="mt-8 border-l-2 border-teal py-8 pl-5">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
           Note of the week
         </p>

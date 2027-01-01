@@ -7,7 +7,9 @@ const subscribe = () => () => {};
 
 // A datetime-local value carries no timezone, and the server runs in UTC — so
 // the browser does both conversions and submits a real UTC timestamp. Until
-// it's edited, the stored timestamp is passed through unchanged.
+// it's edited, the stored timestamp is passed through unchanged. Disabled until
+// this script runs: a date picked before that wouldn't be submitted, and the
+// post would go live right away.
 export function PublishAtInput({ defaultIso }: { defaultIso?: string | null }) {
   const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const [edited, setEdited] = useState<string | null>(null);
@@ -21,6 +23,7 @@ export function PublishAtInput({ defaultIso }: { defaultIso?: string | null }) {
       Publish at (your local time; optional — leave blank to publish immediately once checked above)
       <input
         type="datetime-local"
+        disabled={!hydrated}
         value={shown}
         onChange={(e) => setEdited(e.target.value)}
         className="rounded-sm border border-line bg-surface px-3 py-2"

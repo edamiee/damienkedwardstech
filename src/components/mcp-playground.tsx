@@ -266,9 +266,7 @@ function BuildLogStatsCard() {
 }
 
 // Local, client-safe copy of the vendor list — src/lib/research-findings.ts
-// imports "server-only", so it can't be imported here (same reason
-// admin/research-findings/status.ts keeps its own copy instead of
-// re-exporting from that file).
+// imports "server-only", so it can't be imported here.
 const VENDOR_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "All vendors" },
   { value: "snowflake", label: "Snowflake" },

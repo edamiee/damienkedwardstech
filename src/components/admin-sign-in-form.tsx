@@ -4,10 +4,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-// Same email/password flow as /admin/login, but on success it refreshes
-// the current page in place (rather than pushing to /admin) so the OAuth
-// authorize request's query string survives the sign-in.
-export default function AuthorizeLoginForm({ clientName }: { clientName: string | null }) {
+// Used by /admin/login and the MCP authorize page. Without redirectTo it
+// refreshes in place, so the OAuth request's query string survives sign-in.
+export function AdminSignInForm({
+  title,
+  intro,
+  redirectTo,
+}: {
+  title: string;
+  intro: string;
+  redirectTo?: string;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,7 +27,10 @@ export default function AuthorizeLoginForm({ clientName }: { clientName: string 
     setLoading(true);
 
     const supabase = createClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
 
     if (signInError) {
       setError(signInError.message);
@@ -28,15 +38,15 @@ export default function AuthorizeLoginForm({ clientName }: { clientName: string 
       return;
     }
 
+    if (redirectTo) router.push(redirectTo);
     router.refresh();
   }
 
   return (
     <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
-      <h1 className="font-display text-2xl">Sign in to authorize {clientName ?? "this app"}</h1>
+      <h1 className="font-display text-2xl">{title}</h1>
       <p className="mt-1 text-sm text-muted">
-        {clientName ?? "This app"} wants access to manage damienkedwardstech
-        content on your behalf. Sign in with your admin account to continue.
+        {intro}
       </p>
       <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm">

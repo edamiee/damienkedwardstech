@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { savePost, deletePost } from "./actions";
 import { PublishAtInput } from "@/components/publish-at-input";
+import { ErrorText, useAction } from "../action-form";
+import { Field } from "../fields";
 
 type Post = {
   id: string;
@@ -36,98 +38,56 @@ export function PostForm({ post }: { post?: Post }) {
   const [inlineUploading, setInlineUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
-  const [pending, startTransition] = useTransition();
-  const [saveError, setSaveError] = useState("");
+  const { error, pending, run, formProps } = useAction();
 
-  // onSubmit rather than action: React resets an action's form when it
-  // returns, which would wipe the text just as we report it wasn't saved.
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    setSaveError("");
-    startTransition(async () => {
-      const result = await savePost(formData);
-      if (result?.error) setSaveError(result.error);
-    });
-  }
-
-  function handleDelete() {
-    const formData = new FormData();
-    formData.set("id", post!.id);
-    startTransition(() => deletePost(formData));
-  }
-
-  async function handleCoverChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    setUploading: (uploading: boolean) => void,
+    onUploaded: (url: string, file: File) => void
+  ) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadError("");
-    setCoverUploading(true);
+    setUploading(true);
     try {
-      setCoverImageUrl(await uploadImage(file));
+      onUploaded(await uploadImage(file), file);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Upload failed");
     } finally {
-      setCoverUploading(false);
+      setUploading(false);
       e.target.value = "";
     }
   }
 
-  async function handleInlineInsert(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadError("");
-    setInlineUploading(true);
-    try {
-      const url = await uploadImage(file);
-      const alt = file.name.replace(/\.[^.]+$/, "");
-      const markdown = `![${alt}](${url})`;
-      const textarea = textareaRef.current;
-      if (textarea) {
-        const start = textarea.selectionStart ?? textarea.value.length;
-        const end = textarea.selectionEnd ?? textarea.value.length;
-        textarea.value = textarea.value.slice(0, start) + markdown + textarea.value.slice(end);
-        const cursor = start + markdown.length;
-        textarea.focus();
-        textarea.setSelectionRange(cursor, cursor);
-      }
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setInlineUploading(false);
-      e.target.value = "";
-    }
+  function insertAtCursor(url: string, file: File) {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const markdown = `![${file.name.replace(/\.[^.]+$/, "")}](${url})`;
+    textarea.setRangeText(markdown, textarea.selectionStart, textarea.selectionEnd, "end");
+    textarea.focus();
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form {...formProps(savePost)} className="flex flex-col gap-4">
       {post && <input type="hidden" name="id" value={post.id} />}
       <input type="hidden" name="cover_image_url" value={coverImageUrl} />
-      <label className="flex flex-col gap-1.5 text-sm">
-        Title
-        <input
-          name="title"
-          required
-          defaultValue={post?.title}
-          className="rounded-sm border border-line bg-surface px-3 py-2"
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm">
-        Excerpt (shown on the Writing index)
-        <input
-          name="excerpt"
-          defaultValue={post?.excerpt ?? ""}
-          className="rounded-sm border border-line bg-surface px-3 py-2"
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm">
-        Tags (comma-separated)
-        <input
-          name="tags"
-          defaultValue={post?.tags?.join(", ") ?? ""}
-          placeholder="data engineering, LLMs"
-          className="rounded-sm border border-line bg-surface px-3 py-2"
-        />
-      </label>
+      <Field
+        label="Title"
+        name="title"
+        required
+        defaultValue={post?.title}
+      />
+      <Field
+        label="Excerpt (shown on the Writing index)"
+        name="excerpt"
+        defaultValue={post?.excerpt ?? ""}
+      />
+      <Field
+        label="Tags (comma-separated)"
+        name="tags"
+        defaultValue={post?.tags?.join(", ") ?? ""}
+        placeholder="data engineering, LLMs"
+      />
 
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-1 min-w-[220px] flex-col gap-1.5 text-sm">
@@ -166,7 +126,7 @@ export function PostForm({ post }: { post?: Post }) {
             <input
               type="file"
               accept="image/*"
-              onChange={handleCoverChange}
+              onChange={(e) => handleUpload(e, setCoverUploading, setCoverImageUrl)}
               disabled={coverUploading}
               className="hidden"
             />
@@ -191,7 +151,7 @@ export function PostForm({ post }: { post?: Post }) {
             <input
               type="file"
               accept="image/*"
-              onChange={handleInlineInsert}
+              onChange={(e) => handleUpload(e, setInlineUploading, insertAtCursor)}
               disabled={inlineUploading}
               className="hidden"
             />
@@ -226,11 +186,7 @@ export function PostForm({ post }: { post?: Post }) {
           </span>
         </p>
       )}
-      {saveError && (
-        <p role="alert" className="text-sm text-rust">
-          {saveError}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
       <div className="flex items-center gap-3">
         <button
           type="submit"
@@ -242,7 +198,7 @@ export function PostForm({ post }: { post?: Post }) {
         {post && (
           <button
             type="button"
-            onClick={handleDelete}
+            onClick={() => run(deletePost, { id: post.id })}
             disabled={pending}
             className="rounded-sm border border-rust px-4 py-2 text-sm text-rust disabled:opacity-60"
           >

@@ -9,6 +9,7 @@ export async function generateWeeklyInsight(): Promise<string> {
   return text.trim();
 }
 
+// Throws if it couldn't save, so the weekly job is recorded as failed.
 export async function saveWeeklyInsight(supabase: SupabaseClient, text: string) {
   await Promise.all([
     supabase
@@ -16,7 +17,8 @@ export async function saveWeeklyInsight(supabase: SupabaseClient, text: string) 
       .upsert(
         { key: "weekly_ai_insight", value: text, updated_at: new Date().toISOString() },
         { onConflict: "key" }
-      ),
-    supabase.from("weekly_insights").insert({ content: text }),
+      )
+      .throwOnError(),
+    supabase.from("weekly_insights").insert({ content: text }).throwOnError(),
   ]);
 }

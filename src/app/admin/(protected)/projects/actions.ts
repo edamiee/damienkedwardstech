@@ -1,19 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/require-admin";
-import { logContentChange } from "@/lib/audit-log";
-
-function slugify(name: string) {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
+import { assertAdmin } from "@/lib/require-admin";
+import { saveRow, deleteRow } from "@/lib/admin-rows";
+import { slugify } from "@/lib/slugify";
 
 export async function saveProject(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string | null;
   const name = String(formData.get("name") ?? "").trim();
@@ -31,49 +24,32 @@ export async function saveProject(formData: FormData) {
     visible,
   };
 
-  let projectId = id;
-  if (id) {
-    await admin.supabase.from("site_projects").update(payload).eq("id", id);
-  } else {
-    const { data } = await admin.supabase
-      .from("site_projects")
-      .insert(payload)
-      .select("id")
-      .single();
-    projectId = data?.id ?? null;
-  }
-
-  await logContentChange({
-    source: "admin_ui",
-    action: id ? "project.update" : "project.create",
-    entity_type: "project",
-    entity_id: projectId,
+  const failed = await saveRow(admin.supabase, {
+    table: "site_projects",
+    entity: "project",
+    id,
+    payload,
     summary: `${id ? "Updated" : "Added"} gated project "${name}"`,
+    taken: "another project already has this name. Change it.",
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/projects");
   revalidatePath("/projects");
 }
 
 export async function deleteProject(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  const { data: existing } = await admin.supabase
-    .from("site_projects")
-    .select("name")
-    .eq("id", id)
-    .maybeSingle();
-  await admin.supabase.from("site_projects").delete().eq("id", id);
-
-  await logContentChange({
-    source: "admin_ui",
-    action: "project.delete",
-    entity_type: "project",
-    entity_id: id,
-    summary: `Deleted gated project "${existing?.name ?? id}"`,
+  const failed = await deleteRow(admin.supabase, {
+    table: "site_projects",
+    entity: "project",
+    id,
+    nameColumn: "name",
+    describe: (name) => `gated project "${name}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/projects");
   revalidatePath("/projects");

@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/require-admin";
-import { logContentChange } from "@/lib/audit-log";
+import { assertAdmin } from "@/lib/require-admin";
+import { saveRow, deleteRow } from "@/lib/admin-rows";
 
 export async function saveTestimonial(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string | null;
   const payload = {
@@ -17,49 +16,31 @@ export async function saveTestimonial(formData: FormData) {
     visible: formData.get("visible") === "on",
   };
 
-  let testimonialId = id;
-  if (id) {
-    await admin.supabase.from("testimonials").update(payload).eq("id", id);
-  } else {
-    const { data } = await admin.supabase
-      .from("testimonials")
-      .insert(payload)
-      .select("id")
-      .single();
-    testimonialId = data?.id ?? null;
-  }
-
-  await logContentChange({
-    source: "admin_ui",
-    action: id ? "testimonial.update" : "testimonial.create",
-    entity_type: "testimonial",
-    entity_id: testimonialId,
+  const failed = await saveRow(admin.supabase, {
+    table: "testimonials",
+    entity: "testimonial",
+    id,
+    payload,
     summary: `${id ? "Updated" : "Added"} testimonial from ${payload.author_name}`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/testimonials");
   revalidatePath("/");
 }
 
 export async function deleteTestimonial(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  const { data: existing } = await admin.supabase
-    .from("testimonials")
-    .select("author_name")
-    .eq("id", id)
-    .maybeSingle();
-  await admin.supabase.from("testimonials").delete().eq("id", id);
-
-  await logContentChange({
-    source: "admin_ui",
-    action: "testimonial.delete",
-    entity_type: "testimonial",
-    entity_id: id,
-    summary: `Deleted testimonial from ${existing?.author_name ?? id}`,
+  const failed = await deleteRow(admin.supabase, {
+    table: "testimonials",
+    entity: "testimonial",
+    id,
+    nameColumn: "author_name",
+    describe: (name) => `testimonial from ${name}`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/testimonials");
   revalidatePath("/");

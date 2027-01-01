@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { ActionButton, ActionForm } from "../action-form";
 import { addViewer, removeViewer } from "./actions";
 
 export default async function AdminViewersPage() {
@@ -17,7 +18,10 @@ export default async function AdminViewersPage() {
         — your admin account already has access.
       </p>
 
-      <form action={addViewer} className="mt-6 flex flex-wrap gap-3 rounded-sm border border-line bg-surface p-4">
+      <ActionForm
+        action={addViewer}
+        className="mt-6 flex flex-wrap gap-3 rounded-sm border border-line bg-surface p-4"
+      >
         <input
           name="email"
           type="email"
@@ -36,7 +40,7 @@ export default async function AdminViewersPage() {
         >
           Invite
         </button>
-      </form>
+      </ActionForm>
 
       <ul className="mt-6 divide-y divide-line">
         {(viewers ?? []).map((v) => (
@@ -45,10 +49,15 @@ export default async function AdminViewersPage() {
               <p className="font-data text-sm">{v.email}</p>
               {v.note && <p className="mt-0.5 text-xs text-muted">{v.note}</p>}
             </div>
-            <form action={removeViewer}>
-              <input type="hidden" name="email" value={v.email} />
-              <button className="text-sm text-rust">Remove</button>
-            </form>
+            <div className="max-w-xs text-right">
+              <ActionButton
+                action={removeViewer}
+                fields={{ email: v.email }}
+                className="text-sm text-rust"
+              >
+                Remove
+              </ActionButton>
+            </div>
           </li>
         ))}
         {(!viewers || viewers.length === 0) && (

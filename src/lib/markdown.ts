@@ -1,13 +1,7 @@
 import { marked } from "marked";
+import { slugify } from "@/lib/slugify";
 
 export type Heading = { id: string; text: string; level: number };
-
-function slugifyHeading(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
 
 // Regex-scans raw markdown for h2/h3 lines rather than hooking marked's
 // renderer — sidesteps that API's `this`-bound token internals and stays
@@ -32,7 +26,7 @@ export function extractHeadings(markdown: string): Heading[] {
     const text = match[2].replace(/[*_`]/g, "").trim();
     if (!text) continue;
 
-    const base = slugifyHeading(text);
+    const base = slugify(text);
     const count = seen.get(base) ?? 0;
     seen.set(base, count + 1);
     const id = count > 0 ? `${base}-${count}` : base;

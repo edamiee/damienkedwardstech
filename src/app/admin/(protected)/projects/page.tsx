@@ -1,5 +1,53 @@
 import { createClient } from "@/lib/supabase/server";
+import { RowCheckbox, RowForm, rowInput } from "../row-form";
 import { saveProject, deleteProject } from "./actions";
+
+type Project = {
+  id: string;
+  name: string;
+  description: string | null;
+  url: string;
+  visible: boolean;
+  image_url: string | null;
+};
+
+function ProjectForm({ project }: { project?: Project }) {
+  const input = rowInput(project?.id);
+  return (
+    <RowForm id={project?.id} save={saveProject} remove={deleteProject} addLabel="Add project">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input
+          name="name"
+          placeholder="Name"
+          required={!project}
+          defaultValue={project?.name}
+          className={input}
+        />
+        <input
+          name="url"
+          placeholder="https://…"
+          required={!project}
+          defaultValue={project?.url}
+          className={input}
+        />
+      </div>
+      <input
+        name="description"
+        placeholder="One-line description"
+        defaultValue={project?.description ?? ""}
+        className={input}
+      />
+      <input
+        name="image_url"
+        type="url"
+        placeholder="Screenshot URL (optional)"
+        defaultValue={project?.image_url ?? ""}
+        className={input}
+      />
+      <RowCheckbox name="visible" label="Visible" checked={project?.visible} />
+    </RowForm>
+  );
+}
 
 export default async function AdminProjectsPage() {
   const supabase = await createClient();
@@ -18,99 +66,14 @@ export default async function AdminProjectsPage() {
 
       <div className="mt-6 flex flex-col gap-3">
         {(projects ?? []).map((p) => (
-          <form
-            key={p.id}
-            action={saveProject}
-            className="flex flex-col gap-2 rounded-sm border border-line bg-surface p-3"
-          >
-            <input type="hidden" name="id" value={p.id} />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input
-                name="name"
-                defaultValue={p.name}
-                className="rounded-sm border border-line bg-ground px-3 py-2 text-sm"
-              />
-              <input
-                name="url"
-                defaultValue={p.url}
-                className="rounded-sm border border-line bg-ground px-3 py-2 text-sm"
-              />
-            </div>
-            <input
-              name="description"
-              defaultValue={p.description ?? ""}
-              placeholder="One-line description"
-              className="rounded-sm border border-line bg-ground px-3 py-2 text-sm"
-            />
-            <input
-              name="image_url"
-              type="url"
-              defaultValue={p.image_url ?? ""}
-              placeholder="Screenshot URL (optional)"
-              className="rounded-sm border border-line bg-ground px-3 py-2 text-sm"
-            />
-            <div className="flex items-center gap-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="visible" defaultChecked={p.visible} />
-                Visible
-              </label>
-              <button
-                type="submit"
-                className="rounded-sm bg-teal px-3 py-1.5 text-sm font-semibold text-ground"
-              >
-                Save
-              </button>
-              <button formAction={deleteProject} className="text-sm text-rust">
-                Delete
-              </button>
-            </div>
-          </form>
+          <ProjectForm key={p.id} project={p} />
         ))}
         {(!projects || projects.length === 0) && (
           <p className="text-sm text-muted">Nothing added yet.</p>
         )}
       </div>
 
-      <form
-        action={saveProject}
-        className="mt-6 flex flex-col gap-3 rounded-sm border border-dashed border-line p-4"
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <input
-            name="name"
-            placeholder="Name"
-            required
-            className="rounded-sm border border-line bg-surface px-3 py-2 text-sm"
-          />
-          <input
-            name="url"
-            placeholder="https://…"
-            required
-            className="rounded-sm border border-line bg-surface px-3 py-2 text-sm"
-          />
-        </div>
-        <input
-          name="description"
-          placeholder="One-line description"
-          className="rounded-sm border border-line bg-surface px-3 py-2 text-sm"
-        />
-        <input
-          name="image_url"
-          type="url"
-          placeholder="Screenshot URL (optional)"
-          className="rounded-sm border border-line bg-surface px-3 py-2 text-sm"
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="visible" defaultChecked />
-          Visible
-        </label>
-        <button
-          type="submit"
-          className="self-start rounded-sm border border-teal px-4 py-2 text-sm font-semibold text-teal"
-        >
-          Add project
-        </button>
-      </form>
+      <ProjectForm />
     </div>
   );
 }

@@ -3,8 +3,8 @@ import {
   getRecentlyReviewedFindings,
   VENDOR_LABELS,
   PATTERN_CATEGORY_LABELS,
-  DISCARD_REASON_LABELS,
 } from "@/lib/research-findings";
+import { DISCARD_REASON_LABELS } from "@/lib/discard-reasons";
 import { formatRelativeTime } from "@/lib/format-relative-time";
 import FindingReviewControls from "./finding-review-controls";
 

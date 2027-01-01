@@ -1,38 +1,16 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/require-admin";
 import LogoutButton from "./logout-button";
 
-// Guards everything under /admin (except /admin/login). Two checks: is
-// there a logged-in Supabase Auth user at all (middleware.ts already
-// redirects the obvious case, this is belt-and-suspenders for direct
-// server-side hits), and is that user present in public.admins — the same
-// table the arcade app's admin login checks, since both apps share one
-// Supabase project.
+// Guards everything under /admin (except /admin/login).
 export default async function ProtectedAdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/admin/login");
-  }
-
-  const { data: adminRow } = await supabase
-    .from("admins")
-    .select("id")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!adminRow) {
-    redirect("/admin/login?error=not_admin");
-  }
+  const admin = await requireAdmin();
+  if (!admin) redirect("/admin/login");
 
   const sections = [
     { href: "/admin", label: "Dashboard" },
@@ -66,7 +44,7 @@ export default async function ProtectedAdminLayout({
           </Link>
         </div>
         <div className="flex items-center justify-between gap-4 sm:justify-end">
-          <span className="truncate text-sm text-muted">{user.email}</span>
+          <span className="truncate text-sm text-muted">{admin.user.email}</span>
           <LogoutButton />
         </div>
       </header>

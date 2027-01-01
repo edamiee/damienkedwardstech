@@ -56,10 +56,6 @@ through the `/admin` UI. See the comment at the top of
 [`src/app/api/admin/content/route.ts`](src/app/api/admin/content/route.ts)
 for the request shape.
 
-`POST /api/admin/draft-post` is an admin-session-only helper that drafts a
-post from a topic using Claude — a starting point for other AI features
-that need to call Claude server-side (`src/lib/anthropic.ts`).
-
 ## Deploying
 
 This is meant to go on the `damienkedwardstech` domain, already on Vercel:

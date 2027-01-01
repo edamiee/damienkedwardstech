@@ -21,6 +21,7 @@ const EMBED_BATCH = 50; // stays well under Voyage's per-request input limit
 // URL) for each visible gated project. Run from /admin/chat-index whenever
 // content changes — there's no automatic trigger, so a stale index just
 // means the chat answers from slightly older content, not broken content.
+// Throws before touching the old index if a read or an embedding call fails.
 export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
   const supabase = createAdminClient();
 
@@ -30,23 +31,34 @@ export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
         .from("posts")
         .select("id, slug, title, body_markdown, is_site_post")
         .eq("published", true)
-        .or(liveFilter()),
-      supabase.from("papers").select("id, title, description, url").eq("published", true),
+        .or(liveFilter())
+        .throwOnError(),
+      supabase
+        .from("papers")
+        .select("id, title, description, url")
+        .eq("published", true)
+        .throwOnError(),
       supabase
         .from("case_studies")
         .select("id, slug, title, summary, problem, approach, outcome")
         .eq("published", true)
-        .or(liveFilter()),
-      supabase.from("site_projects").select("id, name, description").eq("visible", true),
+        .or(liveFilter())
+        .throwOnError(),
+      supabase
+        .from("site_projects")
+        .select("id, name, description")
+        .eq("visible", true)
+        .throwOnError(),
       supabase
         .from("research_findings")
         .select("id, slug, title, what_changed, why_it_matters")
-        .eq("status", "approved"),
+        .eq("status", "approved")
+        .throwOnError(),
     ]);
 
   const rows: EmbeddingRow[] = [];
 
-  for (const post of posts ?? []) {
+  for (const post of posts) {
     for (const chunk of chunkText(post.body_markdown)) {
       rows.push({
         source_type: "post",
@@ -59,7 +71,7 @@ export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
     }
   }
 
-  for (const paper of papers ?? []) {
+  for (const paper of papers) {
     const text = [paper.title, paper.description].filter(Boolean).join("\n\n");
     if (text) {
       rows.push({
@@ -73,7 +85,7 @@ export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
     }
   }
 
-  for (const cs of caseStudies ?? []) {
+  for (const cs of caseStudies) {
     const text = [cs.summary, cs.problem, cs.approach, cs.outcome].filter(Boolean).join("\n\n");
     for (const chunk of chunkText(text)) {
       rows.push({
@@ -92,7 +104,7 @@ export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
   // sign-in-gated /projects listing rather than the project itself — so
   // the chat can say a project exists without handing out its link to
   // anyone who didn't sign in.
-  for (const project of projects ?? []) {
+  for (const project of projects) {
     const text = [project.name, project.description].filter(Boolean).join("\n\n");
     if (text) {
       rows.push({
@@ -111,7 +123,7 @@ export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
   // treatment: what_changed + why_it_matters together are already the
   // citable content, so they're chunked as one block rather than a
   // long-form body.
-  for (const finding of findings ?? []) {
+  for (const finding of findings) {
     const text = [finding.what_changed, finding.why_it_matters].join("\n\n");
     for (const chunk of chunkText(text)) {
       rows.push({
@@ -125,12 +137,7 @@ export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
     }
   }
 
-  await supabase.from("content_embeddings").delete().neq("id", DELETE_ALL_FILTER);
-
-  if (rows.length === 0) {
-    return { chunks: 0 };
-  }
-
+  const batches: (EmbeddingRow & { embedding: number[] })[][] = [];
   for (let i = 0; i < rows.length; i += EMBED_BATCH) {
     const batch = rows.slice(i, i + EMBED_BATCH);
     const embeddings = await embedTexts(
@@ -138,10 +145,12 @@ export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
       "document",
       "reindex"
     );
-    const { error } = await supabase.from("content_embeddings").insert(
-      batch.map((r, j) => ({ ...r, embedding: embeddings[j] }))
-    );
-    if (error) throw new Error(error.message);
+    batches.push(batch.map((r, j) => ({ ...r, embedding: embeddings[j] })));
+  }
+
+  await supabase.from("content_embeddings").delete().neq("id", DELETE_ALL_FILTER).throwOnError();
+  for (const batch of batches) {
+    await supabase.from("content_embeddings").insert(batch).throwOnError();
   }
 
   return { chunks: rows.length };

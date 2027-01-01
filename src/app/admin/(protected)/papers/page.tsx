@@ -1,5 +1,39 @@
 import { createClient } from "@/lib/supabase/server";
+import { RowCheckbox, RowForm, rowInput } from "../row-form";
 import { savePaper, deletePaper } from "./actions";
+
+type Paper = { id: string; title: string; description: string | null; url: string; published: boolean };
+
+function PaperForm({ paper }: { paper?: Paper }) {
+  const input = rowInput(paper?.id);
+  return (
+    <RowForm id={paper?.id} save={savePaper} remove={deletePaper} addLabel="Add document">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input
+          name="title"
+          placeholder="Title"
+          required={!paper}
+          defaultValue={paper?.title}
+          className={input}
+        />
+        <input
+          name="url"
+          placeholder="https://…"
+          required={!paper}
+          defaultValue={paper?.url}
+          className={input}
+        />
+      </div>
+      <input
+        name="description"
+        placeholder="One-line description"
+        defaultValue={paper?.description ?? ""}
+        className={input}
+      />
+      <RowCheckbox name="published" label="Published" checked={paper?.published} />
+    </RowForm>
+  );
+}
 
 export default async function AdminPapersPage() {
   const supabase = await createClient();
@@ -18,86 +52,14 @@ export default async function AdminPapersPage() {
 
       <div className="mt-6 flex flex-col gap-3">
         {(papers ?? []).map((paper) => (
-          <form
-            key={paper.id}
-            action={savePaper}
-            className="flex flex-col gap-2 rounded-sm border border-line bg-surface p-3"
-          >
-            <input type="hidden" name="id" value={paper.id} />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input
-                name="title"
-                defaultValue={paper.title}
-                className="rounded-sm border border-line bg-ground px-3 py-2 text-sm"
-              />
-              <input
-                name="url"
-                defaultValue={paper.url}
-                className="rounded-sm border border-line bg-ground px-3 py-2 text-sm"
-              />
-            </div>
-            <input
-              name="description"
-              defaultValue={paper.description ?? ""}
-              placeholder="One-line description"
-              className="rounded-sm border border-line bg-ground px-3 py-2 text-sm"
-            />
-            <div className="flex items-center gap-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="published" defaultChecked={paper.published} />
-                Published
-              </label>
-              <button
-                type="submit"
-                className="rounded-sm bg-teal px-3 py-1.5 text-sm font-semibold text-ground"
-              >
-                Save
-              </button>
-              <button formAction={deletePaper} className="text-sm text-rust">
-                Delete
-              </button>
-            </div>
-          </form>
+          <PaperForm key={paper.id} paper={paper} />
         ))}
         {(!papers || papers.length === 0) && (
           <p className="text-sm text-muted">Nothing added yet.</p>
         )}
       </div>
 
-      <form
-        action={savePaper}
-        className="mt-6 flex flex-col gap-3 rounded-sm border border-dashed border-line p-4"
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <input
-            name="title"
-            placeholder="Title"
-            required
-            className="rounded-sm border border-line bg-surface px-3 py-2 text-sm"
-          />
-          <input
-            name="url"
-            placeholder="https://…"
-            required
-            className="rounded-sm border border-line bg-surface px-3 py-2 text-sm"
-          />
-        </div>
-        <input
-          name="description"
-          placeholder="One-line description"
-          className="rounded-sm border border-line bg-surface px-3 py-2 text-sm"
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="published" defaultChecked />
-          Published
-        </label>
-        <button
-          type="submit"
-          className="self-start rounded-sm border border-teal px-4 py-2 text-sm font-semibold text-teal"
-        >
-          Add document
-        </button>
-      </form>
+      <PaperForm />
     </div>
   );
 }

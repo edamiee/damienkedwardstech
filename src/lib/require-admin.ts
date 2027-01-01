@@ -23,3 +23,10 @@ export async function requireAdmin() {
 
   return { user, supabase };
 }
+
+// Same guard for server actions, where a non-admin caller is always an error.
+export async function assertAdmin() {
+  const admin = await requireAdmin();
+  if (!admin) throw new Error("Not authorized");
+  return admin;
+}

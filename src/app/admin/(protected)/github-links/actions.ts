@@ -2,15 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { assertAdmin } from "@/lib/require-admin";
 import { callClaude } from "@/lib/anthropic";
-import { parseAgentDraft, saveAgentDraftPost } from "@/lib/agent-draft";
+import { parseAgentDraft, saveAgentDraftPost, type AgentDraft } from "@/lib/agent-draft";
 import { fetchRecentCommits } from "@/lib/github-activity";
-import { logContentChange } from "@/lib/audit-log";
+import { saveRow, deleteRow } from "@/lib/admin-rows";
 
 export async function saveGithubLink(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string | null;
   const payload = {
@@ -20,25 +19,14 @@ export async function saveGithubLink(formData: FormData) {
     visible: formData.get("visible") === "on",
   };
 
-  let linkId = id;
-  if (id) {
-    await admin.supabase.from("github_links").update(payload).eq("id", id);
-  } else {
-    const { data } = await admin.supabase
-      .from("github_links")
-      .insert(payload)
-      .select("id")
-      .single();
-    linkId = data?.id ?? null;
-  }
-
-  await logContentChange({
-    source: "admin_ui",
-    action: id ? "github_link.update" : "github_link.create",
-    entity_type: "github_link",
-    entity_id: linkId,
+  const failed = await saveRow(admin.supabase, {
+    table: "github_links",
+    entity: "github_link",
+    id,
+    payload,
     summary: `${id ? "Updated" : "Added"} GitHub link "${payload.label}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/github-links");
   revalidatePath("/projects");
@@ -50,8 +38,7 @@ export async function saveGithubLink(formData: FormData) {
 // agent. Skips entirely (no draft, no empty post) when there's nothing to
 // report, rather than manufacturing filler content.
 export async function draftDevLogWithAgent() {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const { data: links } = await admin.supabase
     .from("github_links")
@@ -65,11 +52,7 @@ export async function draftDevLogWithAgent() {
   const commits = commitLists.flat();
 
   if (commits.length === 0) {
-    redirect(
-      `/admin/github-links?agent_error=${encodeURIComponent(
-        "No commits in the last 7 days across linked repos — nothing to draft."
-      )}`
-    );
+    return { error: "No commits in the last 7 days across linked repos — nothing to draft." };
   }
 
   const commitLog = commits.map((c) => `- [${c.repo}] ${c.message}`).join("\n");
@@ -81,48 +64,33 @@ TAGS: <2-4 lowercase tags, comma-separated>
 BODY:
 <200-500 words of markdown, ## subheadings optional, no leading title heading>`;
 
-  let errorMessage: string | null = null;
-  let draft = null as ReturnType<typeof parseAgentDraft> | null;
-
+  let draft: AgentDraft;
   try {
     const text = await callClaude(system, `Commit log from the last 7 days:\n${commitLog}`, 3000, "github_dev_log");
     draft = parseAgentDraft(text);
   } catch (err) {
-    errorMessage = err instanceof Error ? err.message : "Draft failed.";
-  }
-
-  if (errorMessage || !draft) {
-    redirect(`/admin/github-links?agent_error=${encodeURIComponent(errorMessage ?? "Draft failed.")}`);
+    return { error: `Not drafted: ${err instanceof Error ? err.message : "unknown error"}` };
   }
 
   const inserted = await saveAgentDraftPost(admin.supabase, draft, "dev_log_agent");
-  if (!inserted) {
-    redirect(`/admin/github-links?agent_error=${encodeURIComponent("Failed to save draft.")}`);
-  }
+  if (!inserted) return { error: "Failed to save draft." };
 
   revalidatePath("/admin/posts");
   redirect(`/admin/posts/${inserted.id}`);
 }
 
 export async function deleteGithubLink(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  const { data: existing } = await admin.supabase
-    .from("github_links")
-    .select("label")
-    .eq("id", id)
-    .maybeSingle();
-  await admin.supabase.from("github_links").delete().eq("id", id);
-
-  await logContentChange({
-    source: "admin_ui",
-    action: "github_link.delete",
-    entity_type: "github_link",
-    entity_id: id,
-    summary: `Deleted GitHub link "${existing?.label ?? id}"`,
+  const failed = await deleteRow(admin.supabase, {
+    table: "github_links",
+    entity: "github_link",
+    id,
+    nameColumn: "label",
+    describe: (name) => `GitHub link "${name}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/github-links");
   revalidatePath("/projects");

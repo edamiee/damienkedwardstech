@@ -4,6 +4,7 @@ import { SITE_CONTENT_DEFAULTS, type SiteContentKey } from "@/lib/site-content";
 import { computeReadingMinutes } from "@/lib/reading-time";
 import { logContentChange } from "@/lib/audit-log";
 import { resolvePublishedAt } from "@/lib/publish-state";
+import { slugify } from "@/lib/slugify";
 
 // Remote content endpoint — for the Hermes agent (or any authenticated
 // script/agent) to update the site without going through the /admin UI.
@@ -83,13 +84,6 @@ import { resolvePublishedAt } from "@/lib/publish-state";
 //
 // Posts/papers/case studies/projects upsert by slug, so posting the same
 // title/name again updates that entry instead of creating a duplicate.
-
-function slugify(title: string) {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
 
 // Global (not per-IP) rate limit — every call carries the same one secret,
 // so the meaningful axis to bound is total write volume, not source

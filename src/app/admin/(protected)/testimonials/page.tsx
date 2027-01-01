@@ -1,5 +1,58 @@
 import { createClient } from "@/lib/supabase/server";
+import { RowCheckbox, RowForm, rowInput } from "../row-form";
 import { saveTestimonial, deleteTestimonial } from "./actions";
+
+type Testimonial = {
+  id: string;
+  author_name: string;
+  author_title: string | null;
+  quote: string;
+  sort_order: number;
+  visible: boolean;
+};
+
+function TestimonialForm({ row, nextOrder }: { row?: Testimonial; nextOrder?: number }) {
+  const input = rowInput(row?.id);
+  return (
+    <RowForm
+      id={row?.id}
+      save={saveTestimonial}
+      remove={deleteTestimonial}
+      addLabel="Add testimonial"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          name="author_name"
+          placeholder="Name"
+          required={!row}
+          defaultValue={row?.author_name}
+          className={`w-40 ${input}`}
+        />
+        <input
+          name="author_title"
+          placeholder="Title / company"
+          defaultValue={row?.author_title ?? ""}
+          className={`w-52 ${input}`}
+        />
+        <input
+          name="sort_order"
+          type="number"
+          defaultValue={row?.sort_order ?? nextOrder}
+          className={`w-20 ${input}`}
+        />
+        <RowCheckbox name="visible" label="Visible" checked={row?.visible} />
+      </div>
+      <textarea
+        name="quote"
+        rows={2}
+        placeholder="What they said"
+        required={!row}
+        defaultValue={row?.quote}
+        className={input}
+      />
+    </RowForm>
+  );
+}
 
 export default async function AdminTestimonialsPage() {
   const supabase = await createClient();
@@ -7,8 +60,6 @@ export default async function AdminTestimonialsPage() {
     .from("testimonials")
     .select("id, author_name, author_title, quote, sort_order, visible")
     .order("sort_order", { ascending: true });
-
-  const nextOrder = (testimonials?.length ?? 0) * 10;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -23,98 +74,11 @@ export default async function AdminTestimonialsPage() {
 
       <div className="mt-6 flex flex-col gap-3">
         {(testimonials ?? []).map((t) => (
-          <form
-            key={t.id}
-            action={saveTestimonial}
-            className="flex flex-col gap-2 rounded-sm border border-line bg-surface p-3"
-          >
-            <input type="hidden" name="id" value={t.id} />
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                name="author_name"
-                defaultValue={t.author_name}
-                placeholder="Name"
-                className="w-40 rounded-sm border border-line bg-ground px-2 py-1.5 text-sm"
-              />
-              <input
-                name="author_title"
-                defaultValue={t.author_title ?? ""}
-                placeholder="Title / company"
-                className="w-52 rounded-sm border border-line bg-ground px-2 py-1.5 text-sm"
-              />
-              <input
-                name="sort_order"
-                type="number"
-                defaultValue={t.sort_order}
-                className="w-20 rounded-sm border border-line bg-ground px-2 py-1.5 text-sm"
-              />
-              <label className="flex items-center gap-1.5 text-sm">
-                <input type="checkbox" name="visible" defaultChecked={t.visible} />
-                Visible
-              </label>
-            </div>
-            <textarea
-              name="quote"
-              rows={2}
-              defaultValue={t.quote}
-              className="rounded-sm border border-line bg-ground px-2 py-1.5 text-sm"
-            />
-            <div className="flex items-center gap-3">
-              <button
-                type="submit"
-                className="rounded-sm bg-teal px-3 py-1.5 text-sm font-semibold text-ground"
-              >
-                Save
-              </button>
-              <button formAction={deleteTestimonial} className="text-sm text-rust">
-                Delete
-              </button>
-            </div>
-          </form>
+          <TestimonialForm key={t.id} row={t} />
         ))}
       </div>
 
-      <form
-        action={saveTestimonial}
-        className="mt-6 flex flex-col gap-2 rounded-sm border border-dashed border-line p-3"
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            name="author_name"
-            placeholder="Name"
-            required
-            className="w-40 rounded-sm border border-line bg-surface px-2 py-1.5 text-sm"
-          />
-          <input
-            name="author_title"
-            placeholder="Title / company"
-            className="w-52 rounded-sm border border-line bg-surface px-2 py-1.5 text-sm"
-          />
-          <input
-            name="sort_order"
-            type="number"
-            defaultValue={nextOrder}
-            className="w-20 rounded-sm border border-line bg-surface px-2 py-1.5 text-sm"
-          />
-          <label className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" name="visible" defaultChecked />
-            Visible
-          </label>
-        </div>
-        <textarea
-          name="quote"
-          rows={2}
-          placeholder="What they said"
-          required
-          className="rounded-sm border border-line bg-surface px-2 py-1.5 text-sm"
-        />
-        <button
-          type="submit"
-          className="self-start rounded-sm border border-teal px-3 py-1.5 text-sm font-semibold text-teal"
-        >
-          Add testimonial
-        </button>
-      </form>
+      <TestimonialForm nextOrder={(testimonials?.length ?? 0) * 10} />
     </div>
   );
 }

@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/require-admin";
-import { logContentChange } from "@/lib/audit-log";
+import { assertAdmin } from "@/lib/require-admin";
+import { saveRow, deleteRow } from "@/lib/admin-rows";
 
 export async function saveNavLink(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string | null;
   const payload = {
@@ -16,45 +15,31 @@ export async function saveNavLink(formData: FormData) {
     visible: formData.get("visible") === "on",
   };
 
-  let navLinkId = id;
-  if (id) {
-    await admin.supabase.from("nav_links").update(payload).eq("id", id);
-  } else {
-    const { data } = await admin.supabase.from("nav_links").insert(payload).select("id").single();
-    navLinkId = data?.id ?? null;
-  }
-
-  await logContentChange({
-    source: "admin_ui",
-    action: id ? "nav_link.update" : "nav_link.create",
-    entity_type: "nav_link",
-    entity_id: navLinkId,
+  const failed = await saveRow(admin.supabase, {
+    table: "nav_links",
+    entity: "nav_link",
+    id,
+    payload,
     summary: `${id ? "Updated" : "Added"} nav link "${payload.label}" → ${payload.href}`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/nav");
   revalidatePath("/", "layout");
 }
 
 export async function deleteNavLink(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  const { data: existing } = await admin.supabase
-    .from("nav_links")
-    .select("label")
-    .eq("id", id)
-    .maybeSingle();
-  await admin.supabase.from("nav_links").delete().eq("id", id);
-
-  await logContentChange({
-    source: "admin_ui",
-    action: "nav_link.delete",
-    entity_type: "nav_link",
-    entity_id: id,
-    summary: `Deleted nav link "${existing?.label ?? id}"`,
+  const failed = await deleteRow(admin.supabase, {
+    table: "nav_links",
+    entity: "nav_link",
+    id,
+    nameColumn: "label",
+    describe: (name) => `nav link "${name}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/nav");
   revalidatePath("/", "layout");

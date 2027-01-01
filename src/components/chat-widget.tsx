@@ -93,7 +93,11 @@ export function ChatWidget({ header, subheader, exampleQuestion }: ChatWidgetPro
         body: JSON.stringify({ message: question, history }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Request failed");
+      if (!res.ok) {
+        const text = data.error ?? "Something went wrong — try again in a moment.";
+        setMessages((prev) => [...prev, { role: "assistant", text }]);
+        return;
+      }
       setMessages((prev) => [
         ...prev,
         { role: "assistant", text: data.answer, sources: data.sources, question },

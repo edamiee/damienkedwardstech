@@ -10,6 +10,7 @@ const STATIC_PAGES: SiteIndexItem[] = [
   { id: "page-writing", title: "Writing", href: "/writing", kind: "Page" },
   { id: "page-build-log", title: "Build log", href: "/build-log", kind: "Page" },
   { id: "page-research", title: "Research", href: "/research", kind: "Page" },
+  { id: "page-break-my-pipeline", title: "Break my pipeline", href: "/break-my-pipeline", kind: "Page" },
   { id: "page-how-it-works", title: "How this site works", href: "/how-it-works", kind: "Page" },
   { id: "page-projects", title: "Projects (sign in)", href: "/projects", kind: "Page" },
   { id: "page-newsletter", title: "Newsletter archive", href: "/newsletter", kind: "Page" },

@@ -303,6 +303,20 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/break-my-pipeline": {
+      post: {
+        summary: "Take one turn of the Break my pipeline agent",
+        description:
+          "Public, rate-limited per IP and capped by a daily AI budget. Start a run with sabotage_sql and test_report; continue it with the returned state, its signature, and the results of the agent's tool calls, which the visitor's browser runs in DuckDB.",
+        responses: {
+          "200": { description: "The agent's next tool calls, or the run's outcome." },
+          "400": { description: "Invalid SQL, or a run that is expired or doesn't match its signature." },
+          "429": { description: "Rate limited." },
+          "502": { description: "Generation failed." },
+          "503": { description: "Today's AI budget is used up." },
+        },
+      },
+    },
     "/api/chat/feedback": {
       post: {
         summary: "Thumbs up/down on a chat widget answer",

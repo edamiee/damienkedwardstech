@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { DailyBudgetError } from "@/lib/ai-budget";
 import { embedOne } from "@/lib/voyage";
 import { runClaudeToolLoop, type ToolDefinition } from "@/lib/anthropic";
 import { getSiteContent } from "@/lib/site-content";
@@ -283,6 +284,12 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ answer: answer.trim(), sources });
   } catch (err) {
+    if (err instanceof DailyBudgetError) {
+      return NextResponse.json(
+        { error: "The assistant has used up today's AI budget. Try again tomorrow." },
+        { status: 503 }
+      );
+    }
     console.error("chat generation failed", err);
     return NextResponse.json(
       { error: "The assistant is unavailable right now." },

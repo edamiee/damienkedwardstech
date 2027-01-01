@@ -1,8 +1,39 @@
 import "server-only";
 import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendTelegramMessage } from "@/lib/telegram";
 
 export type CronJobName = "purge-agent-logs" | "weekly-insight" | "synthetic-check" | "research-digest";
+
+// Messages Damien on Telegram when a job fails, and once more when it
+// recovers. /agent-activity already showed failures, but nobody was looking:
+// an expired Anthropic key kept the chat down for a month before this.
+async function alertOnCronStatus(
+  jobName: CronJobName,
+  status: "ok" | "error",
+  previousStatus: string | null,
+  detail?: string
+): Promise<void> {
+  const recovered = status === "ok" && previousStatus === "error";
+  if (status === "ok" && !recovered) return;
+
+  const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+  if (!chatId) {
+    console.error("cron alert not sent: TELEGRAM_ADMIN_CHAT_ID is not configured", jobName);
+    return;
+  }
+
+  const label = CRON_JOBS.find((job) => job.name === jobName)?.label ?? jobName;
+  const text = recovered
+    ? `✅ Recovered: ${label}`
+    : `🚨 Failed: ${label}\n\n${(detail ?? "No error detail recorded.").slice(0, 500)}\n\nhttps://damienkedwards.tech/agent-activity`;
+
+  try {
+    await sendTelegramMessage(chatId, text);
+  } catch (err) {
+    console.error("failed to send cron alert", jobName, err);
+  }
+}
 
 // Recorded at the end of every cron invocation (success or failure) so a
 // silently broken cron is visible on /agent-activity instead of just...
@@ -12,8 +43,16 @@ export async function recordCronRun(
   status: "ok" | "error",
   detail?: string
 ): Promise<void> {
+  let previousStatus: string | null = null;
   try {
     const supabase = createAdminClient();
+    const { data } = await supabase
+      .from("cron_runs")
+      .select("status")
+      .eq("job_name", jobName)
+      .maybeSingle();
+    previousStatus = data?.status ?? null;
+
     await supabase.from("cron_runs").upsert({
       job_name: jobName,
       last_run_at: new Date().toISOString(),
@@ -23,6 +62,9 @@ export async function recordCronRun(
   } catch (err) {
     console.error("failed to record cron run", jobName, err);
   }
+
+  // Outside the try above: a database outage is exactly when an alert matters.
+  await alertOnCronStatus(jobName, status, previousStatus, detail);
 }
 
 export type CronJobHealth = {

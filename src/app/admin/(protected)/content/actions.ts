@@ -32,6 +32,7 @@ const CHECKBOX_KEYS: SiteContentKey[] = [
   "mcp_search_enabled",
   "mcp_availability_enabled",
   "mcp_build_log_stats_enabled",
+  "mcp_pipeline_patterns_enabled",
 ];
 
 export async function saveSiteContent(formData: FormData) {
@@ -49,7 +50,10 @@ export async function saveSiteContent(formData: FormData) {
     updated_at: new Date().toISOString(),
   }));
 
-  await admin.supabase.from("site_content").upsert(rows, { onConflict: "key" });
+  const { error } = await admin.supabase
+    .from("site_content")
+    .upsert(rows, { onConflict: "key" });
+  if (error) throw new Error(`Site content not saved: ${error.message}`);
 
   await logContentChange({
     source: "admin_ui",

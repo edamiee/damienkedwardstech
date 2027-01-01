@@ -7,6 +7,7 @@ import { computeReadingMinutes } from "@/lib/reading-time";
 import { callClaudeWithWebSearch } from "@/lib/anthropic";
 import { parseAgentDraft, saveAgentDraftPost } from "@/lib/agent-draft";
 import { logContentChange } from "@/lib/audit-log";
+import { resolvePublishedAt, resolveSlug } from "@/lib/publish-state";
 
 function slugify(title: string) {
   return title
@@ -15,7 +16,8 @@ function slugify(title: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-export async function savePost(formData: FormData) {
+// Returns an error for the form to show; redirects away only once saved.
+export async function savePost(formData: FormData): Promise<{ error: string }> {
   const admin = await requireAdmin();
   if (!admin) throw new Error("Not authorized");
 
@@ -35,9 +37,18 @@ export async function savePost(formData: FormData) {
   const seriesOrder = Number(formData.get("series_order") ?? 0);
   const isSitePost = formData.get("is_site_post") === "on";
 
+  const { data: existing } = id
+    ? await admin.supabase
+        .from("posts")
+        .select("slug, published, published_at")
+        .eq("id", id)
+        .maybeSingle()
+    : { data: null };
+  const slug = resolveSlug(slugify(title), existing);
+
   const payload = {
     title,
-    slug: slugify(title),
+    slug,
     excerpt,
     body_markdown: bodyMarkdown,
     cover_image_url: coverImageUrl,
@@ -47,24 +58,29 @@ export async function savePost(formData: FormData) {
     is_site_post: isSitePost,
     reading_minutes: computeReadingMinutes(bodyMarkdown),
     published,
-    published_at: published ? publishAt || new Date().toISOString() : null,
+    published_at: resolvePublishedAt(published, publishAt, existing),
     publish_at: publishAt,
     updated_at: new Date().toISOString(),
   };
 
-  let postId = id;
-  if (id) {
-    await admin.supabase.from("posts").update(payload).eq("id", id);
-  } else {
-    const { data } = await admin.supabase.from("posts").insert(payload).select("id").single();
-    postId = data?.id ?? null;
+  const query = id
+    ? admin.supabase.from("posts").update(payload).eq("id", id)
+    : admin.supabase.from("posts").insert(payload);
+  const { data: saved, error } = await query.select("id").single();
+  if (error) {
+    return {
+      error:
+        error.code === "23505"
+          ? `Not saved: another post already uses /writing/${slug}. Change the title.`
+          : `Not saved: ${error.message}`,
+    };
   }
 
   await logContentChange({
     source: "admin_ui",
     action: id ? "post.update" : "post.create",
     entity_type: "post",
-    entity_id: postId,
+    entity_id: saved.id,
     summary: `${id ? "Updated" : "Created"} "${title}"${published ? " (published)" : ""}`,
   });
 

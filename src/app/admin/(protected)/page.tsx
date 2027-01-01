@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { getCronHealth } from "@/lib/cron-runs";
 
 export default async function AdminDashboard() {
   const supabase = await createClient();
@@ -12,6 +13,7 @@ export default async function AdminDashboard() {
     { count: navCount },
     { count: serviceCount },
     { count: subscriberCount },
+    cronHealth,
   ] = await Promise.all([
     supabase.from("posts").select("id", { count: "exact", head: true }),
     supabase.from("case_studies").select("id", { count: "exact", head: true }),
@@ -23,7 +25,10 @@ export default async function AdminDashboard() {
     supabase.from("nav_links").select("id", { count: "exact", head: true }),
     supabase.from("home_services").select("id", { count: "exact", head: true }),
     supabase.from("subscribers").select("email", { count: "exact", head: true }),
+    getCronHealth(),
   ]);
+
+  const failedJobs = cronHealth.filter((job) => job.status === "error");
 
   const sections = [
     { href: "/admin/posts", label: "Blog posts", count: postCount },
@@ -39,6 +44,22 @@ export default async function AdminDashboard() {
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="font-display text-2xl">Dashboard</h1>
+
+      {failedJobs.length > 0 && (
+        <div className="mt-6 rounded-sm border border-rust bg-surface px-5 py-4">
+          <p className="font-medium text-rust">Scheduled jobs failing</p>
+          <ul className="mt-2 flex flex-col gap-2 text-sm">
+            {failedJobs.map((job) => (
+              <li key={job.name}>
+                {job.label}
+                <span className="mt-0.5 block break-words font-data text-xs text-muted">
+                  {job.detail ?? "No error recorded."}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <Link
         href="/admin/content"

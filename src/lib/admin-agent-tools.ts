@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ToolDefinition } from "@/lib/anthropic";
-import { SITE_CONTENT_DEFAULTS, type SiteContentKey } from "@/lib/site-content";
+import { SITE_CONTENT_DEFAULTS, resolveSiteContent, type SiteContentKey } from "@/lib/site-content";
 import { logContentChange, type AuditSource } from "@/lib/audit-log";
 
 const SITE_CONTENT_KEYS = Object.keys(SITE_CONTENT_DEFAULTS);
@@ -74,7 +74,7 @@ export async function executeAdminAgentTool(
       .select("value")
       .eq("key", key)
       .maybeSingle();
-    const value = data?.value || SITE_CONTENT_DEFAULTS[key as SiteContentKey];
+    const value = resolveSiteContent(key as SiteContentKey, data?.value);
     return `${key} = ${JSON.stringify(value)}`;
   }
 

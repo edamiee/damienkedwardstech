@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/require-admin";
 import { parseStats } from "@/lib/parse-stats";
 import { logContentChange } from "@/lib/audit-log";
+import { resolvePublishedAt, resolveSlug } from "@/lib/publish-state";
 
 function slugify(title: string) {
   return title
@@ -13,7 +14,8 @@ function slugify(title: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-export async function saveBuildLogEntry(formData: FormData) {
+// Returns an error for the form to show; redirects away only once saved.
+export async function saveBuildLogEntry(formData: FormData): Promise<{ error: string }> {
   const admin = await requireAdmin();
   if (!admin) throw new Error("Not authorized");
 
@@ -23,9 +25,18 @@ export async function saveBuildLogEntry(formData: FormData) {
   const publishAtRaw = String(formData.get("publish_at") ?? "").trim();
   const publishAt = publishAtRaw ? new Date(publishAtRaw).toISOString() : null;
 
+  const { data: existing } = id
+    ? await admin.supabase
+        .from("case_studies")
+        .select("slug, published, published_at")
+        .eq("id", id)
+        .maybeSingle()
+    : { data: null };
+  const slug = resolveSlug(slugify(title), existing);
+
   const payload = {
     title,
-    slug: slugify(title),
+    slug,
     summary: String(formData.get("summary") ?? "").trim() || null,
     problem: String(formData.get("problem") ?? "").trim() || null,
     approach: String(formData.get("approach") ?? "").trim() || null,
@@ -34,28 +45,29 @@ export async function saveBuildLogEntry(formData: FormData) {
     stats: parseStats(String(formData.get("stats_input") ?? "")),
     project_url: String(formData.get("project_url") ?? "").trim() || null,
     published,
-    published_at: published ? publishAt || new Date().toISOString() : null,
+    published_at: resolvePublishedAt(published, publishAt, existing),
     publish_at: publishAt,
     updated_at: new Date().toISOString(),
   };
 
-  let caseStudyId = id;
-  if (id) {
-    await admin.supabase.from("case_studies").update(payload).eq("id", id);
-  } else {
-    const { data } = await admin.supabase
-      .from("case_studies")
-      .insert(payload)
-      .select("id")
-      .single();
-    caseStudyId = data?.id ?? null;
+  const query = id
+    ? admin.supabase.from("case_studies").update(payload).eq("id", id)
+    : admin.supabase.from("case_studies").insert(payload);
+  const { data: saved, error } = await query.select("id").single();
+  if (error) {
+    return {
+      error:
+        error.code === "23505"
+          ? `Not saved: another entry already uses /build-log/${slug}. Change the title.`
+          : `Not saved: ${error.message}`,
+    };
   }
 
   await logContentChange({
     source: "admin_ui",
     action: id ? "build_log.update" : "build_log.create",
     entity_type: "build_log",
-    entity_id: caseStudyId,
+    entity_id: saved.id,
     summary: `${id ? "Updated" : "Created"} "${title}"${published ? " (published)" : ""}`,
   });
 

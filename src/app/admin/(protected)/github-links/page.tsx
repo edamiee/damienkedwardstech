@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { ActionForm } from "../action-form";
 import { RowCheckbox, RowForm, rowInput } from "../row-form";
 import { saveGithubLink, deleteGithubLink, draftDevLogWithAgent } from "./actions";
 
@@ -39,10 +40,7 @@ function GithubLinkForm({ link, nextOrder }: { link?: GithubLink; nextOrder?: nu
   );
 }
 
-export default async function AdminGithubLinksPage({
-  searchParams,
-}: PageProps<"/admin/github-links">) {
-  const { agent_error: agentError } = await searchParams;
+export default async function AdminGithubLinksPage() {
   const supabase = await createClient();
   const { data: links } = await supabase
     .from("github_links")
@@ -58,7 +56,7 @@ export default async function AdminGithubLinksPage({
         signed-in visitors at.
       </p>
 
-      <form
+      <ActionForm
         action={draftDevLogWithAgent}
         className="mt-6 flex flex-col gap-2 rounded-sm border border-dashed border-line p-3"
       >
@@ -78,10 +76,7 @@ export default async function AdminGithubLinksPage({
           Saved as an unpublished draft for review — skips entirely if
           there&apos;s no commit activity in the last 7 days.
         </p>
-        {typeof agentError === "string" && (
-          <p className="text-xs text-rust">{agentError}</p>
-        )}
-      </form>
+      </ActionForm>
 
       <div className="mt-6 flex flex-col gap-3">
         {(links ?? []).map((link) => (

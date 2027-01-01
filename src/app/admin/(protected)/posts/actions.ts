@@ -79,9 +79,7 @@ export async function draftPostWithAgent(formData: FormData) {
   const admin = await assertAdmin();
 
   const topic = String(formData.get("topic") ?? "").trim();
-  if (!topic) {
-    redirect(`/admin/posts?agent_error=${encodeURIComponent("Enter a topic first.")}`);
-  }
+  if (!topic) return { error: "Enter a topic first." };
 
   const { data: existing } = await admin.supabase
     .from("posts")
@@ -108,14 +106,11 @@ Avoid topics already covered here: ${existingTitles}.`;
       draft.body_markdown += `\n\n## Sources\n${sources.map((s) => `- [${s.title}](${s.url})`).join("\n")}`;
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Draft failed.";
-    redirect(`/admin/posts?agent_error=${encodeURIComponent(message)}`);
+    return { error: `Not drafted: ${err instanceof Error ? err.message : "unknown error"}` };
   }
 
   const inserted = await saveAgentDraftPost(admin.supabase, draft, "research_agent");
-  if (!inserted) {
-    redirect(`/admin/posts?agent_error=${encodeURIComponent("Failed to save draft.")}`);
-  }
+  if (!inserted) return { error: "Failed to save draft." };
 
   revalidatePath("/admin/posts");
   redirect(`/admin/posts/${inserted.id}`);
@@ -124,13 +119,14 @@ Avoid topics already covered here: ${existingTitles}.`;
 export async function deletePost(formData: FormData) {
   const admin = await assertAdmin();
 
-  await deleteRow(admin.supabase, {
+  const failed = await deleteRow(admin.supabase, {
     table: "posts",
     entity: "post",
     id: formData.get("id") as string,
     nameColumn: "title",
     describe: (title) => `"${title}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/posts");
   revalidatePath("/writing");

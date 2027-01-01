@@ -15,13 +15,14 @@ export async function saveService(formData: FormData) {
     visible: formData.get("visible") === "on",
   };
 
-  await saveRow(admin.supabase, {
+  const failed = await saveRow(admin.supabase, {
     table: "home_services",
     entity: "service",
     id,
     payload,
     summary: `${id ? "Updated" : "Added"} service card "${payload.title}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/services");
   revalidatePath("/");
@@ -31,13 +32,14 @@ export async function deleteService(formData: FormData) {
   const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  await deleteRow(admin.supabase, {
+  const failed = await deleteRow(admin.supabase, {
     table: "home_services",
     entity: "service",
     id,
     nameColumn: "title",
     describe: (name) => `service card "${name}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/services");
   revalidatePath("/");

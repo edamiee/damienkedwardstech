@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { ErrorText, useAction, type Action } from "./action-form";
 
 // A dropdown that saves as soon as it changes, for triaging list rows.
 export default function StatusSelect({
@@ -12,29 +12,25 @@ export default function StatusSelect({
   id: string;
   status: string;
   options: readonly string[];
-  action: (formData: FormData) => Promise<void>;
+  action: Action;
 }) {
-  const [isPending, startTransition] = useTransition();
+  const { error, pending, run } = useAction();
 
   return (
-    <select
-      value={status}
-      disabled={isPending}
-      onChange={(e) => {
-        const formData = new FormData();
-        formData.set("id", id);
-        formData.set("status", e.target.value);
-        startTransition(() => {
-          action(formData);
-        });
-      }}
-      className="rounded-sm border border-line bg-surface px-1.5 py-0.5 font-data text-[10px] uppercase tracking-[0.06em] text-muted disabled:opacity-60"
-    >
-      {options.map((s) => (
-        <option key={s} value={s}>
-          {s}
-        </option>
-      ))}
-    </select>
+    <div className="max-w-xs text-right">
+      <select
+        value={status}
+        disabled={pending}
+        onChange={(e) => run(action, { id, status: e.target.value })}
+        className="rounded-sm border border-line bg-surface px-1.5 py-0.5 font-data text-[10px] uppercase tracking-[0.06em] text-muted disabled:opacity-60"
+      >
+        {options.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
+      <ErrorText>{error}</ErrorText>
+    </div>
   );
 }

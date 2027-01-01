@@ -11,7 +11,9 @@ export async function setTopicStatus(formData: FormData) {
   const status = String(formData.get("status") ?? "").trim();
   if (!id || !TOPIC_STATUSES.includes(status as TopicStatus)) return;
 
-  await admin.supabase.from("topic_suggestions").update({ status }).eq("id", id);
+  const { error } = await admin.supabase.from("topic_suggestions").update({ status }).eq("id", id);
+  if (error) return { error: `Not saved: ${error.message}` };
+
   revalidatePath("/admin/topics");
   revalidatePath("/write-next");
 }

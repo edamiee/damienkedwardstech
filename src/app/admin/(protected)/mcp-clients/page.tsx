@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { ActionButton } from "../action-form";
 import { revokeClient } from "./actions";
 import { formatRelativeTime, isPast } from "@/lib/format-relative-time";
 
@@ -77,12 +78,15 @@ export default async function AdminMcpClientsPage() {
                   </p>
                 )}
               </div>
-              <form action={revokeClient}>
-                <input type="hidden" name="client_id" value={c.client_id} />
-                <button className="whitespace-nowrap text-sm text-rust hover:underline">
+              <div className="max-w-xs text-right">
+                <ActionButton
+                  action={revokeClient}
+                  fields={{ client_id: c.client_id }}
+                  className="whitespace-nowrap text-sm text-rust hover:underline"
+                >
                   Revoke
-                </button>
-              </form>
+                </ActionButton>
+              </div>
             </li>
           );
         })}

@@ -61,13 +61,14 @@ export async function saveBuildLogEntry(formData: FormData): Promise<{ error: st
 export async function deleteBuildLogEntry(formData: FormData) {
   const admin = await assertAdmin();
 
-  await deleteRow(admin.supabase, {
+  const failed = await deleteRow(admin.supabase, {
     table: "case_studies",
     entity: "build_log",
     id: formData.get("id") as string,
     nameColumn: "title",
     describe: (title) => `"${title}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/build-log");
   revalidatePath("/build-log");

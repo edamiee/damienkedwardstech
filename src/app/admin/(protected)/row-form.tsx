@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-
-type Action = (formData: FormData) => Promise<void>;
+import { ActionButton, ActionForm, type Action } from "./action-form";
 
 // One row of an admin list: an edit form when it has an id, otherwise the
 // dashed "add" form under the list. `rowInput` below follows the same rule,
@@ -30,9 +29,9 @@ export function RowForm({
       >
         Save
       </button>
-      <button formAction={remove} className="text-sm text-rust">
+      <ActionButton action={remove} fields={{ id }} className="text-sm text-rust">
         Delete
-      </button>
+      </ActionButton>
     </>
   ) : (
     <button
@@ -44,11 +43,11 @@ export function RowForm({
   );
 
   return (
-    <form action={save} className={`flex ${layout} rounded-sm border border-line p-3 ${look}`}>
+    <ActionForm action={save} className={`flex ${layout} rounded-sm border border-line p-3 ${look}`}>
       {id && <input type="hidden" name="id" value={id} />}
       {children}
-      {inline || !id ? buttons : <div className="flex items-center gap-3">{buttons}</div>}
-    </form>
+      {inline || !id ? buttons : <div className="flex flex-wrap items-center gap-3">{buttons}</div>}
+    </ActionForm>
   );
 }
 

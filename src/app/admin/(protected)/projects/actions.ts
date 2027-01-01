@@ -24,13 +24,15 @@ export async function saveProject(formData: FormData) {
     visible,
   };
 
-  await saveRow(admin.supabase, {
+  const failed = await saveRow(admin.supabase, {
     table: "site_projects",
     entity: "project",
     id,
     payload,
     summary: `${id ? "Updated" : "Added"} gated project "${name}"`,
+    taken: "another project already has this name. Change it.",
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/projects");
   revalidatePath("/projects");
@@ -40,13 +42,14 @@ export async function deleteProject(formData: FormData) {
   const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  await deleteRow(admin.supabase, {
+  const failed = await deleteRow(admin.supabase, {
     table: "site_projects",
     entity: "project",
     id,
     nameColumn: "name",
     describe: (name) => `gated project "${name}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/projects");
   revalidatePath("/projects");

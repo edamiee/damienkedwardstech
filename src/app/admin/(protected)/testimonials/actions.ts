@@ -16,13 +16,14 @@ export async function saveTestimonial(formData: FormData) {
     visible: formData.get("visible") === "on",
   };
 
-  await saveRow(admin.supabase, {
+  const failed = await saveRow(admin.supabase, {
     table: "testimonials",
     entity: "testimonial",
     id,
     payload,
     summary: `${id ? "Updated" : "Added"} testimonial from ${payload.author_name}`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/testimonials");
   revalidatePath("/");
@@ -32,13 +33,14 @@ export async function deleteTestimonial(formData: FormData) {
   const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  await deleteRow(admin.supabase, {
+  const failed = await deleteRow(admin.supabase, {
     table: "testimonials",
     entity: "testimonial",
     id,
     nameColumn: "author_name",
     describe: (name) => `testimonial from ${name}`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/testimonials");
   revalidatePath("/");

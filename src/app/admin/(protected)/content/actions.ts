@@ -38,7 +38,7 @@ export async function saveSiteContent(formData: FormData) {
   const { error } = await admin.supabase
     .from("site_content")
     .upsert(rows, { onConflict: "key" });
-  if (error) throw new Error(`Site content not saved: ${error.message}`);
+  if (error) return { error: `Not saved: ${error.message}` };
 
   await logContentChange({
     source: "admin_ui",
@@ -54,8 +54,11 @@ export async function saveSiteContent(formData: FormData) {
 export async function regenerateWeeklyInsight() {
   const admin = await assertAdmin();
 
-  const insight = await generateWeeklyInsight();
-  await saveWeeklyInsight(admin.supabase, insight);
+  try {
+    await saveWeeklyInsight(admin.supabase, await generateWeeklyInsight());
+  } catch (err) {
+    return { error: `Not regenerated: ${err instanceof Error ? err.message : "unknown error"}` };
+  }
 
   await logContentChange({
     source: "admin_ui",

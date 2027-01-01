@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ActionButton, ActionForm } from "../action-form";
 import { reindexAction, publishTopic } from "./actions";
 import { formatRelativeTime } from "@/lib/format-relative-time";
 
@@ -85,14 +86,14 @@ export default async function AdminChatIndexPage({
         {indexed !== undefined && (
           <p className="mt-2 text-sm text-teal">Reindexed — {indexed} chunks embedded.</p>
         )}
-        <form action={reindexAction} className="mt-4">
-          <button
-            type="submit"
+        <div className="mt-4">
+          <ActionButton
+            action={reindexAction}
             className="rounded-sm bg-teal px-4 py-2 text-sm font-semibold text-ground"
           >
             Rebuild index now
-          </button>
-        </form>
+          </ActionButton>
+        </div>
       </div>
 
       <p className="mt-6 text-xs text-muted">
@@ -125,7 +126,7 @@ export default async function AdminChatIndexPage({
                   </span>
                 ))}
               </p>
-              <form action={publishTopic} className="mt-2 flex flex-wrap items-center gap-1.5">
+              <ActionForm action={publishTopic} className="mt-2 flex flex-wrap items-center gap-1.5">
                 <input type="hidden" name="source_gap_question" value={gap.question} />
                 <input
                   name="title"
@@ -138,7 +139,7 @@ export default async function AdminChatIndexPage({
                 >
                   Publish to public vote
                 </button>
-              </form>
+              </ActionForm>
             </div>
             <p className="shrink-0 whitespace-nowrap text-xs text-muted">
               {gap.count > 1 ? `×${gap.count}, ` : ""}

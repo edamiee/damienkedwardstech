@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { savePost, deletePost } from "./actions";
 import { PublishAtInput } from "@/components/publish-at-input";
+import { ErrorText, useAction } from "../action-form";
 import { Field } from "../fields";
 
 type Post = {
@@ -37,26 +38,7 @@ export function PostForm({ post }: { post?: Post }) {
   const [inlineUploading, setInlineUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
-  const [pending, startTransition] = useTransition();
-  const [saveError, setSaveError] = useState("");
-
-  // onSubmit rather than action: React resets an action's form when it
-  // returns, which would wipe the text just as we report it wasn't saved.
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    setSaveError("");
-    startTransition(async () => {
-      const result = await savePost(formData);
-      if (result?.error) setSaveError(result.error);
-    });
-  }
-
-  function handleDelete() {
-    const formData = new FormData();
-    formData.set("id", post!.id);
-    startTransition(() => deletePost(formData));
-  }
+  const { error, pending, run, formProps } = useAction();
 
   async function handleUpload(
     e: React.ChangeEvent<HTMLInputElement>,
@@ -86,7 +68,7 @@ export function PostForm({ post }: { post?: Post }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form {...formProps(savePost)} className="flex flex-col gap-4">
       {post && <input type="hidden" name="id" value={post.id} />}
       <input type="hidden" name="cover_image_url" value={coverImageUrl} />
       <Field
@@ -204,11 +186,7 @@ export function PostForm({ post }: { post?: Post }) {
           </span>
         </p>
       )}
-      {saveError && (
-        <p role="alert" className="text-sm text-rust">
-          {saveError}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
       <div className="flex items-center gap-3">
         <button
           type="submit"
@@ -220,7 +198,7 @@ export function PostForm({ post }: { post?: Post }) {
         {post && (
           <button
             type="button"
-            onClick={handleDelete}
+            onClick={() => run(deletePost, { id: post.id })}
             disabled={pending}
             className="rounded-sm border border-rust px-4 py-2 text-sm text-rust disabled:opacity-60"
           >

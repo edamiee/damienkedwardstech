@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { ActionForm } from "../action-form";
 import { draftPostWithAgent } from "./actions";
 
 export default async function AdminPostsPage({ searchParams }: PageProps<"/admin/posts">) {
-  const { agent_error: agentError, scope } = await searchParams;
+  const { scope } = await searchParams;
   const activeScope = typeof scope === "string" ? scope : null;
 
   const supabase = await createClient();
@@ -27,7 +28,7 @@ export default async function AdminPostsPage({ searchParams }: PageProps<"/admin
         </Link>
       </div>
 
-      <form
+      <ActionForm
         action={draftPostWithAgent}
         className="mt-6 flex flex-col gap-2 rounded-sm border border-dashed border-line p-3"
       >
@@ -52,10 +53,7 @@ export default async function AdminPostsPage({ searchParams }: PageProps<"/admin
           Researches the topic via web search and saves an unpublished draft
           for you to review — nothing goes live automatically.
         </p>
-        {typeof agentError === "string" && (
-          <p className="text-xs text-rust">{agentError}</p>
-        )}
-      </form>
+      </ActionForm>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {[

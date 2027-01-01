@@ -15,6 +15,11 @@ export async function revokeClient(formData: FormData) {
   const clientId = String(formData.get("client_id") ?? "").trim();
   if (!clientId) return;
 
-  await admin.supabase.from("mcp_oauth_clients").delete().eq("client_id", clientId);
+  const { error } = await admin.supabase
+    .from("mcp_oauth_clients")
+    .delete()
+    .eq("client_id", clientId);
+  if (error) return { error: `Not revoked: ${error.message}` };
+
   revalidatePath("/admin/mcp-clients");
 }

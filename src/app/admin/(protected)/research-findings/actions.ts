@@ -11,7 +11,9 @@ export async function approveFindingAction(formData: FormData) {
   const id = String(formData.get("id") ?? "").trim();
   if (!id) return;
 
-  await approveFinding(id, admin.user.email ?? "admin");
+  const failed = await approveFinding(id, admin.user.email ?? "admin");
+  if (failed) return failed;
+
   revalidatePath("/admin/research-findings");
   revalidatePath("/research");
 }
@@ -23,6 +25,8 @@ export async function discardFindingAction(formData: FormData) {
   const reason = String(formData.get("reason") ?? "").trim();
   if (!id || !DISCARD_REASONS.includes(reason as DiscardReason)) return;
 
-  await discardFinding(id, reason as DiscardReason, admin.user.email ?? "admin");
+  const failed = await discardFinding(id, reason as DiscardReason, admin.user.email ?? "admin");
+  if (failed) return failed;
+
   revalidatePath("/admin/research-findings");
 }

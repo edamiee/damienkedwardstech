@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { getSiteContent, SITE_CONTENT_DEFAULTS, type SiteContentKey } from "@/lib/site-content";
+import { ActionButton, ActionForm } from "../action-form";
 import { Area, Field, Section } from "../fields";
 import { saveSiteContent, regenerateWeeklyInsight } from "./actions";
 
@@ -51,10 +52,7 @@ export default async function AdminSiteContentPage() {
         Edits go live immediately — no redeploy needed.
       </p>
 
-      {/* Separate form: as the first button in the main one, Enter in any
-          field would trigger "Regenerate now" instead of Save. */}
-      <form id="regenerate-weekly-insight" action={regenerateWeeklyInsight} />
-      <form action={saveSiteContent} className="mt-8 flex flex-col gap-8">
+      <ActionForm action={saveSiteContent} className="mt-8 flex flex-col gap-8">
         <Section title="Site identity">
           <Field label="Name (header, footer, and browser tab title)" {...text("site_name")} />
         </Section>
@@ -150,13 +148,12 @@ export default async function AdminSiteContentPage() {
             ignores whatever&apos;s typed below and doesn&apos;t need Save.
           </Note>
           <Area label="Current note" rows={2} {...text("weekly_ai_insight")} />
-          <button
-            type="submit"
-            form="regenerate-weekly-insight"
+          <ActionButton
+            action={regenerateWeeklyInsight}
             className="self-start rounded-sm border border-teal px-4 py-2 text-sm font-semibold text-teal"
           >
             Regenerate now
-          </button>
+          </ActionButton>
         </Section>
 
         <Section title="About page">
@@ -335,7 +332,7 @@ export default async function AdminSiteContentPage() {
         >
           Save
         </button>
-      </form>
+      </ActionForm>
     </div>
   );
 }

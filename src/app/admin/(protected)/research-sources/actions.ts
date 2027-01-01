@@ -24,13 +24,14 @@ export async function saveResearchSource(formData: FormData) {
     enabled: formData.get("enabled") === "on",
   };
 
-  await saveRow(admin.supabase, {
+  const failed = await saveRow(admin.supabase, {
     table: "research_sources",
     entity: "research_source",
     id,
     payload,
     summary: `${id ? "Updated" : "Added"} research source "${payload.name}" (${payload.vendor})`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/research-sources");
 }
@@ -39,13 +40,14 @@ export async function deleteResearchSource(formData: FormData) {
   const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  await deleteRow(admin.supabase, {
+  const failed = await deleteRow(admin.supabase, {
     table: "research_sources",
     entity: "research_source",
     id,
     nameColumn: "name",
     describe: (name) => `research source "${name}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/research-sources");
 }

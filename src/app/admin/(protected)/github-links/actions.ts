@@ -19,13 +19,14 @@ export async function saveGithubLink(formData: FormData) {
     visible: formData.get("visible") === "on",
   };
 
-  await saveRow(admin.supabase, {
+  const failed = await saveRow(admin.supabase, {
     table: "github_links",
     entity: "github_link",
     id,
     payload,
     summary: `${id ? "Updated" : "Added"} GitHub link "${payload.label}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/github-links");
   revalidatePath("/projects");
@@ -51,11 +52,7 @@ export async function draftDevLogWithAgent() {
   const commits = commitLists.flat();
 
   if (commits.length === 0) {
-    redirect(
-      `/admin/github-links?agent_error=${encodeURIComponent(
-        "No commits in the last 7 days across linked repos — nothing to draft."
-      )}`
-    );
+    return { error: "No commits in the last 7 days across linked repos — nothing to draft." };
   }
 
   const commitLog = commits.map((c) => `- [${c.repo}] ${c.message}`).join("\n");
@@ -72,14 +69,11 @@ BODY:
     const text = await callClaude(system, `Commit log from the last 7 days:\n${commitLog}`, 3000, "github_dev_log");
     draft = parseAgentDraft(text);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Draft failed.";
-    redirect(`/admin/github-links?agent_error=${encodeURIComponent(message)}`);
+    return { error: `Not drafted: ${err instanceof Error ? err.message : "unknown error"}` };
   }
 
   const inserted = await saveAgentDraftPost(admin.supabase, draft, "dev_log_agent");
-  if (!inserted) {
-    redirect(`/admin/github-links?agent_error=${encodeURIComponent("Failed to save draft.")}`);
-  }
+  if (!inserted) return { error: "Failed to save draft." };
 
   revalidatePath("/admin/posts");
   redirect(`/admin/posts/${inserted.id}`);
@@ -89,13 +83,14 @@ export async function deleteGithubLink(formData: FormData) {
   const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  await deleteRow(admin.supabase, {
+  const failed = await deleteRow(admin.supabase, {
     table: "github_links",
     entity: "github_link",
     id,
     nameColumn: "label",
     describe: (name) => `GitHub link "${name}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/github-links");
   revalidatePath("/projects");

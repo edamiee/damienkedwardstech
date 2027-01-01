@@ -11,6 +11,8 @@ export async function setContactMessageStatus(formData: FormData) {
   const status = String(formData.get("status") ?? "").trim();
   if (!id || !CONTACT_MESSAGE_STATUSES.includes(status as ContactMessageStatus)) return;
 
-  await admin.supabase.from("contact_messages").update({ status }).eq("id", id);
+  const { error } = await admin.supabase.from("contact_messages").update({ status }).eq("id", id);
+  if (error) return { error: `Not saved: ${error.message}` };
+
   revalidatePath("/admin/contact-messages");
 }

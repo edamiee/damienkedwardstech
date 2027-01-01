@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import { saveBuildLogEntry, deleteBuildLogEntry } from "./actions";
 import { formatStats, type Stat } from "@/lib/parse-stats";
 import { PublishAtInput } from "@/components/publish-at-input";
+import { ErrorText, useAction } from "../action-form";
 import { Area, Field } from "../fields";
 
 type CaseStudy = {
@@ -23,29 +23,10 @@ type CaseStudy = {
 };
 
 export function BuildLogForm({ caseStudy }: { caseStudy?: CaseStudy }) {
-  const [pending, startTransition] = useTransition();
-  const [saveError, setSaveError] = useState("");
-
-  // onSubmit rather than action: React resets an action's form when it
-  // returns, which would wipe the text just as we report it wasn't saved.
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    setSaveError("");
-    startTransition(async () => {
-      const result = await saveBuildLogEntry(formData);
-      if (result?.error) setSaveError(result.error);
-    });
-  }
-
-  function handleDelete() {
-    const formData = new FormData();
-    formData.set("id", caseStudy!.id);
-    startTransition(() => deleteBuildLogEntry(formData));
-  }
+  const { error, pending, run, formProps } = useAction();
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form {...formProps(saveBuildLogEntry)} className="flex flex-col gap-4">
       {caseStudy && <input type="hidden" name="id" value={caseStudy.id} />}
       <Field
         label="Title"
@@ -109,11 +90,7 @@ export function BuildLogForm({ caseStudy }: { caseStudy?: CaseStudy }) {
           </span>
         </p>
       )}
-      {saveError && (
-        <p role="alert" className="text-sm text-rust">
-          {saveError}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
       <div className="flex items-center gap-3">
         <button
           type="submit"
@@ -125,7 +102,7 @@ export function BuildLogForm({ caseStudy }: { caseStudy?: CaseStudy }) {
         {caseStudy && (
           <button
             type="button"
-            onClick={handleDelete}
+            onClick={() => run(deleteBuildLogEntry, { id: caseStudy.id })}
             disabled={pending}
             className="rounded-sm border border-rust px-4 py-2 text-sm text-rust disabled:opacity-60"
           >

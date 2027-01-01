@@ -194,7 +194,11 @@ export async function searchPipelinePatterns(params: {
   return orderedIds.map((id) => bySlug.get(id)).filter((f): f is ResearchFinding => !!f).slice(0, limit);
 }
 
-export async function approveFinding(id: string, reviewedBy: string): Promise<void> {
+// Both return null when it worked, otherwise the reason for the page to show.
+export async function approveFinding(
+  id: string,
+  reviewedBy: string
+): Promise<{ error: string } | null> {
   const supabase = createAdminClient();
   const { data: finding } = await supabase
     .from("research_findings")
@@ -202,10 +206,11 @@ export async function approveFinding(id: string, reviewedBy: string): Promise<vo
     .eq("id", id)
     .maybeSingle();
 
-  await supabase
+  const { error } = await supabase
     .from("research_findings")
     .update({ status: "approved", reviewed_at: new Date().toISOString(), reviewed_by: reviewedBy })
     .eq("id", id);
+  if (error) return { error: `Not approved: ${error.message}` };
 
   await logContentChange({
     source: "admin_ui",
@@ -214,13 +219,14 @@ export async function approveFinding(id: string, reviewedBy: string): Promise<vo
     entity_id: id,
     summary: `Approved "${finding?.title ?? id}" (${finding?.vendor ?? "?"}) — now live at /research`,
   });
+  return null;
 }
 
 export async function discardFinding(
   id: string,
   reason: DiscardReason,
   reviewedBy: string
-): Promise<void> {
+): Promise<{ error: string } | null> {
   const supabase = createAdminClient();
   const { data: finding } = await supabase
     .from("research_findings")
@@ -228,7 +234,7 @@ export async function discardFinding(
     .eq("id", id)
     .maybeSingle();
 
-  await supabase
+  const { error } = await supabase
     .from("research_findings")
     .update({
       status: "discarded",
@@ -237,6 +243,7 @@ export async function discardFinding(
       reviewed_by: reviewedBy,
     })
     .eq("id", id);
+  if (error) return { error: `Not discarded: ${error.message}` };
 
   await logContentChange({
     source: "admin_ui",
@@ -245,4 +252,5 @@ export async function discardFinding(
     entity_id: id,
     summary: `Discarded "${finding?.title ?? id}" (${finding?.vendor ?? "?"}) — ${DISCARD_REASON_LABELS[reason]}`,
   });
+  return null;
 }

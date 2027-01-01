@@ -8,7 +8,12 @@ import { reindexContentEmbeddings } from "@/lib/chat-index";
 export async function reindexAction() {
   await assertAdmin();
 
-  const { chunks } = await reindexContentEmbeddings();
+  let chunks: number;
+  try {
+    ({ chunks } = await reindexContentEmbeddings());
+  } catch (err) {
+    return { error: `Not rebuilt: ${err instanceof Error ? err.message : "unknown error"}` };
+  }
   redirect(`/admin/chat-index?indexed=${chunks}`);
 }
 
@@ -22,10 +27,11 @@ export async function publishTopic(formData: FormData) {
   const sourceGapQuestion = String(formData.get("source_gap_question") ?? "").trim();
   if (!title) return;
 
-  await admin.supabase.from("topic_suggestions").insert({
+  const { error } = await admin.supabase.from("topic_suggestions").insert({
     title,
     source_gap_question: sourceGapQuestion || null,
   });
+  if (error) return { error: `Not published: ${error.message}` };
 
   revalidatePath("/admin/chat-index");
   revalidatePath("/admin/topics");

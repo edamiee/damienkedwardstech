@@ -15,13 +15,14 @@ export async function saveNavLink(formData: FormData) {
     visible: formData.get("visible") === "on",
   };
 
-  await saveRow(admin.supabase, {
+  const failed = await saveRow(admin.supabase, {
     table: "nav_links",
     entity: "nav_link",
     id,
     payload,
     summary: `${id ? "Updated" : "Added"} nav link "${payload.label}" → ${payload.href}`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/nav");
   revalidatePath("/", "layout");
@@ -31,13 +32,14 @@ export async function deleteNavLink(formData: FormData) {
   const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  await deleteRow(admin.supabase, {
+  const failed = await deleteRow(admin.supabase, {
     table: "nav_links",
     entity: "nav_link",
     id,
     nameColumn: "label",
     describe: (name) => `nav link "${name}"`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/nav");
   revalidatePath("/", "layout");

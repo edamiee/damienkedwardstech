@@ -17,6 +17,9 @@ type Source = {
   last_polled_at: string | null;
 };
 
+// The dropdowns are keyed by their saved value because React doesn't move a
+// <select> to a new defaultValue. Without it they flip back to the old choice
+// after a save, and the next save writes that back.
 function SourceForm({ source }: { source?: Source }) {
   const input = rowInput(source?.id);
   return (
@@ -27,7 +30,12 @@ function SourceForm({ source }: { source?: Source }) {
       remove={deleteResearchSource}
       addLabel="Add source"
     >
-      <select name="vendor" defaultValue={source?.vendor ?? VENDORS[0]} className={input}>
+      <select
+        key={source?.vendor}
+        name="vendor"
+        defaultValue={source?.vendor ?? VENDORS[0]}
+        className={input}
+      >
         {VENDORS.map((v) => (
           <option key={v} value={v}>
             {VENDOR_LABELS[v]}
@@ -41,7 +49,12 @@ function SourceForm({ source }: { source?: Source }) {
         defaultValue={source?.name}
         className={`${source ? "w-40" : "w-56"} ${input}`}
       />
-      <select name="source_type" defaultValue={source?.source_type ?? "rss"} className={input}>
+      <select
+        key={source?.source_type}
+        name="source_type"
+        defaultValue={source?.source_type ?? "rss"}
+        className={input}
+      >
         {SOURCE_TYPES.map((t) => (
           <option key={t} value={t}>
             {t}

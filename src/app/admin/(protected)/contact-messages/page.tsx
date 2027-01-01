@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
-import StatusSelect from "./status-select";
-import type { ContactMessageStatus } from "./status";
+import StatusSelect from "../status-select";
+import { setContactMessageStatus } from "./actions";
+import { CONTACT_MESSAGE_STATUSES } from "./status";
 
 export default async function AdminContactMessagesPage() {
   const supabase = await createClient();
@@ -33,7 +34,12 @@ export default async function AdminContactMessagesPage() {
                     day: "numeric",
                   })}
                 </span>
-                <StatusSelect id={m.id} status={m.status as ContactMessageStatus} />
+                <StatusSelect
+                  id={m.id}
+                  status={m.status}
+                  options={CONTACT_MESSAGE_STATUSES}
+                  action={setContactMessageStatus}
+                />
               </div>
             </div>
             {m.source === "business_inquiry" && (

@@ -1,15 +1,18 @@
 "use client";
 
 import { useTransition } from "react";
-import { setContactMessageStatus } from "./actions";
-import { CONTACT_MESSAGE_STATUSES, type ContactMessageStatus } from "./status";
 
+// A dropdown that saves as soon as it changes, for triaging list rows.
 export default function StatusSelect({
   id,
   status,
+  options,
+  action,
 }: {
   id: string;
-  status: ContactMessageStatus;
+  status: string;
+  options: readonly string[];
+  action: (formData: FormData) => Promise<void>;
 }) {
   const [isPending, startTransition] = useTransition();
 
@@ -22,12 +25,12 @@ export default function StatusSelect({
         formData.set("id", id);
         formData.set("status", e.target.value);
         startTransition(() => {
-          setContactMessageStatus(formData);
+          action(formData);
         });
       }}
       className="rounded-sm border border-line bg-surface px-1.5 py-0.5 font-data text-[10px] uppercase tracking-[0.06em] text-muted disabled:opacity-60"
     >
-      {CONTACT_MESSAGE_STATUSES.map((s) => (
+      {options.map((s) => (
         <option key={s} value={s}>
           {s}
         </option>

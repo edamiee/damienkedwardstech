@@ -1,24 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/require-admin";
+import { assertAdmin } from "@/lib/require-admin";
 import { SITE_CONTENT_DEFAULTS, type SiteContentKey } from "@/lib/site-content";
 import { generateWeeklyInsight, saveWeeklyInsight } from "@/lib/weekly-insight";
 import { logContentChange } from "@/lib/audit-log";
-
-function revalidatePublicPages() {
-  revalidatePath("/admin/content");
-  revalidatePath("/");
-  revalidatePath("/about");
-  revalidatePath("/contact");
-  revalidatePath("/how-it-works");
-  revalidatePath("/mcp-demo");
-  revalidatePath("/agent-activity");
-  revalidatePath("/ai-ops");
-  revalidatePath("/write-next");
-  revalidatePath("/connect-your-ai");
-  revalidatePath("/", "layout");
-}
 
 // Checkboxes post "on" when checked and nothing at all when unchecked,
 // unlike the free-text fields this form otherwise loops over generically —
@@ -36,8 +22,7 @@ const CHECKBOX_KEYS: SiteContentKey[] = [
 ];
 
 export async function saveSiteContent(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const keys = Object.keys(SITE_CONTENT_DEFAULTS) as SiteContentKey[];
   const rows = keys.map((key) => ({
@@ -63,12 +48,11 @@ export async function saveSiteContent(formData: FormData) {
     summary: "Updated site content via admin form",
   });
 
-  revalidatePublicPages();
+  revalidatePath("/", "layout");
 }
 
 export async function regenerateWeeklyInsight() {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const insight = await generateWeeklyInsight();
   await saveWeeklyInsight(admin.supabase, insight);
@@ -81,5 +65,5 @@ export async function regenerateWeeklyInsight() {
     summary: "Regenerated the weekly AI note",
   });
 
-  revalidatePublicPages();
+  revalidatePath("/", "layout");
 }

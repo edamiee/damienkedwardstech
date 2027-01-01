@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logContentChange } from "@/lib/audit-log";
+import { DISCARD_REASON_LABELS, type DiscardReason } from "@/lib/discard-reasons";
 import { embedOne } from "@/lib/voyage";
 
 export const VENDORS = [
@@ -27,6 +28,9 @@ export const VENDOR_LABELS: Record<Vendor, string> = {
   n8n: "n8n",
 };
 
+export const SOURCE_TYPES = ["rss", "github_releases", "changelog_scrape", "forum"] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
+
 export const PATTERN_CATEGORIES = [
   "incremental_modeling",
   "semantic_layer",
@@ -48,23 +52,6 @@ export const PATTERN_CATEGORY_LABELS: Record<PatternCategory, string> = {
   query_engine: "Query engine",
   governance: "Governance",
   other: "Other",
-};
-
-export const DISCARD_REASONS = [
-  "already_covered",
-  "too_marketing",
-  "too_niche",
-  "wrong_category",
-  "not_interesting",
-] as const;
-export type DiscardReason = (typeof DISCARD_REASONS)[number];
-
-export const DISCARD_REASON_LABELS: Record<DiscardReason, string> = {
-  already_covered: "Already covered",
-  too_marketing: "Too marketing",
-  too_niche: "Too niche",
-  wrong_category: "Wrong category",
-  not_interesting: "Not interesting",
 };
 
 export type ResearchFinding = {

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/require-admin";
+import { assertAdmin } from "@/lib/require-admin";
 
 // Deletes the client registration outright rather than just its tokens —
 // mcp_oauth_tokens and mcp_oauth_codes both reference client_id with
@@ -10,8 +10,7 @@ import { requireAdmin } from "@/lib/require-admin";
 // design, so the client can always re-register and go through
 // /api/mcp/authorize again if it's meant to be there.
 export async function revokeClient(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const clientId = String(formData.get("client_id") ?? "").trim();
   if (!clientId) return;

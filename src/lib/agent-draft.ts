@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeReadingMinutes } from "@/lib/reading-time";
 import { logContentChange, type AuditSource } from "@/lib/audit-log";
+import { slugify } from "@/lib/slugify";
 
 export type AgentDraft = {
   title: string;
@@ -9,13 +10,6 @@ export type AgentDraft = {
   tags: string[];
   body_markdown: string;
 };
-
-function slugify(title: string) {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
 
 // Agents are instructed to respond in a fixed TITLE:/EXCERPT:/TAGS:/BODY:
 // format rather than JSON — verified against a real web-search response

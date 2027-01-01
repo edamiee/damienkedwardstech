@@ -1,19 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/require-admin";
+import { assertAdmin } from "@/lib/require-admin";
 import { resolvePublishedAt } from "@/lib/publish-state";
-
-function slugify(title: string) {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
+import { slugify } from "@/lib/slugify";
 
 export async function savePaper(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string | null;
   const title = String(formData.get("title") ?? "").trim();
@@ -49,8 +42,7 @@ export async function savePaper(formData: FormData) {
 }
 
 export async function deletePaper(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
   await admin.supabase.from("papers").delete().eq("id", id);

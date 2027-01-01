@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/require-admin";
-import { logContentChange } from "@/lib/audit-log";
+import { assertAdmin } from "@/lib/require-admin";
+import { saveRow, deleteRow } from "@/lib/admin-rows";
 
 export async function saveService(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string | null;
   const payload = {
@@ -16,23 +15,11 @@ export async function saveService(formData: FormData) {
     visible: formData.get("visible") === "on",
   };
 
-  let serviceId = id;
-  if (id) {
-    await admin.supabase.from("home_services").update(payload).eq("id", id);
-  } else {
-    const { data } = await admin.supabase
-      .from("home_services")
-      .insert(payload)
-      .select("id")
-      .single();
-    serviceId = data?.id ?? null;
-  }
-
-  await logContentChange({
-    source: "admin_ui",
-    action: id ? "service.update" : "service.create",
-    entity_type: "service",
-    entity_id: serviceId,
+  await saveRow(admin.supabase, {
+    table: "home_services",
+    entity: "service",
+    id,
+    payload,
     summary: `${id ? "Updated" : "Added"} service card "${payload.title}"`,
   });
 
@@ -41,23 +28,15 @@ export async function saveService(formData: FormData) {
 }
 
 export async function deleteService(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string;
-  const { data: existing } = await admin.supabase
-    .from("home_services")
-    .select("title")
-    .eq("id", id)
-    .maybeSingle();
-  await admin.supabase.from("home_services").delete().eq("id", id);
-
-  await logContentChange({
-    source: "admin_ui",
-    action: "service.delete",
-    entity_type: "service",
-    entity_id: id,
-    summary: `Deleted service card "${existing?.title ?? id}"`,
+  await deleteRow(admin.supabase, {
+    table: "home_services",
+    entity: "service",
+    id,
+    nameColumn: "title",
+    describe: (name) => `service card "${name}"`,
   });
 
   revalidatePath("/admin/services");

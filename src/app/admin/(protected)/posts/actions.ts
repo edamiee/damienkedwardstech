@@ -2,24 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { assertAdmin } from "@/lib/require-admin";
 import { computeReadingMinutes } from "@/lib/reading-time";
 import { callClaudeWithWebSearch } from "@/lib/anthropic";
-import { parseAgentDraft, saveAgentDraftPost } from "@/lib/agent-draft";
-import { logContentChange } from "@/lib/audit-log";
+import { parseAgentDraft, saveAgentDraftPost, type AgentDraft } from "@/lib/agent-draft";
+import { deleteRow, saveRow } from "@/lib/admin-rows";
 import { resolvePublishedAt, resolveSlug } from "@/lib/publish-state";
-
-function slugify(title: string) {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
+import { slugify } from "@/lib/slugify";
 
 // Returns an error for the form to show; redirects away only once saved.
 export async function savePost(formData: FormData): Promise<{ error: string }> {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string | null;
   const title = String(formData.get("title") ?? "").trim();
@@ -63,26 +56,15 @@ export async function savePost(formData: FormData): Promise<{ error: string }> {
     updated_at: new Date().toISOString(),
   };
 
-  const query = id
-    ? admin.supabase.from("posts").update(payload).eq("id", id)
-    : admin.supabase.from("posts").insert(payload);
-  const { data: saved, error } = await query.select("id").single();
-  if (error) {
-    return {
-      error:
-        error.code === "23505"
-          ? `Not saved: another post already uses /writing/${slug}. Change the title.`
-          : `Not saved: ${error.message}`,
-    };
-  }
-
-  await logContentChange({
-    source: "admin_ui",
-    action: id ? "post.update" : "post.create",
-    entity_type: "post",
-    entity_id: saved.id,
+  const failed = await saveRow(admin.supabase, {
+    table: "posts",
+    entity: "post",
+    id,
+    payload,
     summary: `${id ? "Updated" : "Created"} "${title}"${published ? " (published)" : ""}`,
+    taken: `another post already uses /writing/${slug}. Change the title.`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/posts");
   revalidatePath("/writing");
@@ -94,8 +76,7 @@ export async function savePost(formData: FormData): Promise<{ error: string }> {
 // under Damien's name without review. Redirects into the normal editor
 // (with its existing preview-link/publish flow) rather than auto-publishing.
 export async function draftPostWithAgent(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const topic = String(formData.get("topic") ?? "").trim();
   if (!topic) {
@@ -119,24 +100,16 @@ BODY:
 
 Avoid topics already covered here: ${existingTitles}.`;
 
-  let errorMessage: string | null = null;
-  let draft = null as ReturnType<typeof parseAgentDraft> | null;
-  let sources: { url: string; title: string }[] = [];
-
+  let draft: AgentDraft;
   try {
-    const result = await callClaudeWithWebSearch(system, `Topic: ${topic}`, 4096, "admin_draft_post", 5);
-    draft = parseAgentDraft(result.text);
-    sources = result.sources;
+    const { text, sources } = await callClaudeWithWebSearch(system, `Topic: ${topic}`, 4096, "admin_draft_post", 5);
+    draft = parseAgentDraft(text);
+    if (sources.length > 0) {
+      draft.body_markdown += `\n\n## Sources\n${sources.map((s) => `- [${s.title}](${s.url})`).join("\n")}`;
+    }
   } catch (err) {
-    errorMessage = err instanceof Error ? err.message : "Draft failed.";
-  }
-
-  if (errorMessage || !draft) {
-    redirect(`/admin/posts?agent_error=${encodeURIComponent(errorMessage ?? "Draft failed.")}`);
-  }
-
-  if (sources.length > 0) {
-    draft.body_markdown += `\n\n## Sources\n${sources.map((s) => `- [${s.title}](${s.url})`).join("\n")}`;
+    const message = err instanceof Error ? err.message : "Draft failed.";
+    redirect(`/admin/posts?agent_error=${encodeURIComponent(message)}`);
   }
 
   const inserted = await saveAgentDraftPost(admin.supabase, draft, "research_agent");
@@ -149,23 +122,14 @@ Avoid topics already covered here: ${existingTitles}.`;
 }
 
 export async function deletePost(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
-  const id = formData.get("id") as string;
-  const { data: existing } = await admin.supabase
-    .from("posts")
-    .select("title")
-    .eq("id", id)
-    .maybeSingle();
-  await admin.supabase.from("posts").delete().eq("id", id);
-
-  await logContentChange({
-    source: "admin_ui",
-    action: "post.delete",
-    entity_type: "post",
-    entity_id: id,
-    summary: `Deleted "${existing?.title ?? id}"`,
+  await deleteRow(admin.supabase, {
+    table: "posts",
+    entity: "post",
+    id: formData.get("id") as string,
+    nameColumn: "title",
+    describe: (title) => `"${title}"`,
   });
 
   revalidatePath("/admin/posts");

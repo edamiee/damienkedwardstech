@@ -118,25 +118,6 @@ Query params (all optional):
 
 ---
 
-### `POST /api/admin/draft-post`
-
-Admin-only helper: drafts a blog post from a short topic prompt using
-Claude (no web search — just Claude's own knowledge). Used as a building
-block; the newer [research agent](#agent--admin-tooling-routes) supersedes
-this for anything that benefits from live research.
-
-**Auth:** Supabase session cookie, admin only (`requireAdmin()`).
-
-```json
-// Request
-{ "topic": "vector database indexing tradeoffs" }
-
-// Response
-{ "draft": { "title": "...", "excerpt": "...", "body_markdown": "..." } }
-```
-
----
-
 ### `POST /api/admin/upload-image`
 
 Uploads an image file to the `post-images` Supabase Storage bucket (public
@@ -445,7 +426,7 @@ CSV export of the subscribers table (`email,source,created_at`).
 | Static bearer secret | `/api/admin/content` | `Authorization: Bearer <ADMIN_API_SECRET>` — for non-browser callers (agents/scripts) |
 | Static bearer secret or OAuth token, optional/tiered | `/api/mcp` | `ADMIN_API_SECRET` or a token from this site's own OAuth server, only required to unlock the admin tool tier — the public tools work unauthenticated |
 | Supabase session cookie | `/api/mcp/authorize` | Same admin login as `/admin` — gates consent for the OAuth server above |
-| Supabase session cookie | `/api/admin/draft-post`, `/api/admin/upload-image`, `/admin/subscribers/export`, all `/admin/*` pages | `requireAdmin()` — checks a logged-in session against `public.admins` |
+| Supabase session cookie | `/api/admin/upload-image`, `/admin/subscribers/export`, all `/admin/*` pages | `requireAdmin()` — checks a logged-in session against `public.admins` |
 | Cron secret | `/api/cron/weekly-insight`, `/api/cron/purge-agent-logs`, `/api/cron/synthetic-check` | `Authorization: Bearer <CRON_SECRET>` — Vercel supplies this automatically for its own cron |
 | Telegram secret token + chat-id allowlist | `/api/telegram/webhook` | Header match + numeric chat id match; anyone else gets a silent 200 |
 | None (public) | `/api/chat`, feeds, `/unsubscribe`, `/auth/callback` | Rate-limited where it could be abused (`/api/chat` only) |

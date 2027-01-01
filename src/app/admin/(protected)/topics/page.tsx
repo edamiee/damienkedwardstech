@@ -1,7 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatRelativeTime } from "@/lib/format-relative-time";
-import TopicStatusSelect from "./topic-status-select";
-import type { TopicStatus } from "./status";
+import StatusSelect from "../status-select";
+import { setTopicStatus } from "./actions";
+import { TOPIC_STATUSES, type TopicStatus } from "./status";
 
 type Topic = {
   id: string;
@@ -50,7 +51,12 @@ export default async function AdminTopicsPage() {
                 {formatRelativeTime(topic.created_at)}
               </p>
             </div>
-            <TopicStatusSelect id={topic.id} status={topic.status} />
+            <StatusSelect
+              id={topic.id}
+              status={topic.status}
+              options={TOPIC_STATUSES}
+              action={setTopicStatus}
+            />
           </li>
         ))}
         {(!topics || topics.length === 0) && (

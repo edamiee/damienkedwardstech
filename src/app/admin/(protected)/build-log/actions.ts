@@ -2,22 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/require-admin";
+import { assertAdmin } from "@/lib/require-admin";
 import { parseStats } from "@/lib/parse-stats";
-import { logContentChange } from "@/lib/audit-log";
+import { deleteRow, saveRow } from "@/lib/admin-rows";
 import { resolvePublishedAt, resolveSlug } from "@/lib/publish-state";
-
-function slugify(title: string) {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
+import { slugify } from "@/lib/slugify";
 
 // Returns an error for the form to show; redirects away only once saved.
 export async function saveBuildLogEntry(formData: FormData): Promise<{ error: string }> {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = formData.get("id") as string | null;
   const title = String(formData.get("title") ?? "").trim();
@@ -50,26 +43,15 @@ export async function saveBuildLogEntry(formData: FormData): Promise<{ error: st
     updated_at: new Date().toISOString(),
   };
 
-  const query = id
-    ? admin.supabase.from("case_studies").update(payload).eq("id", id)
-    : admin.supabase.from("case_studies").insert(payload);
-  const { data: saved, error } = await query.select("id").single();
-  if (error) {
-    return {
-      error:
-        error.code === "23505"
-          ? `Not saved: another entry already uses /build-log/${slug}. Change the title.`
-          : `Not saved: ${error.message}`,
-    };
-  }
-
-  await logContentChange({
-    source: "admin_ui",
-    action: id ? "build_log.update" : "build_log.create",
-    entity_type: "build_log",
-    entity_id: saved.id,
+  const failed = await saveRow(admin.supabase, {
+    table: "case_studies",
+    entity: "build_log",
+    id,
+    payload,
     summary: `${id ? "Updated" : "Created"} "${title}"${published ? " (published)" : ""}`,
+    taken: `another entry already uses /build-log/${slug}. Change the title.`,
   });
+  if (failed) return failed;
 
   revalidatePath("/admin/build-log");
   revalidatePath("/build-log");
@@ -77,23 +59,14 @@ export async function saveBuildLogEntry(formData: FormData): Promise<{ error: st
 }
 
 export async function deleteBuildLogEntry(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
-  const id = formData.get("id") as string;
-  const { data: existing } = await admin.supabase
-    .from("case_studies")
-    .select("title")
-    .eq("id", id)
-    .maybeSingle();
-  await admin.supabase.from("case_studies").delete().eq("id", id);
-
-  await logContentChange({
-    source: "admin_ui",
-    action: "build_log.delete",
-    entity_type: "build_log",
-    entity_id: id,
-    summary: `Deleted "${existing?.title ?? id}"`,
+  await deleteRow(admin.supabase, {
+    table: "case_studies",
+    entity: "build_log",
+    id: formData.get("id") as string,
+    nameColumn: "title",
+    describe: (title) => `"${title}"`,
   });
 
   revalidatePath("/admin/build-log");

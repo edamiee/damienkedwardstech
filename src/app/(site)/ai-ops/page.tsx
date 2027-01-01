@@ -114,7 +114,7 @@ export default async function AiOpsPage() {
 
       <p className="mt-10 max-w-[60ch] text-[12.5px] text-muted">
         Costs are estimated from published list pricing (Anthropic Claude Sonnet 5, Voyage
-        voyage-4), not exact billing — they exclude prompt-caching and batch discounts.
+        voyage-4), not exact billing — they exclude batch discounts.
       </p>
     </div>
   );

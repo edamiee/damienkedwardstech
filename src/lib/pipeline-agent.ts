@@ -20,7 +20,7 @@ const MAX_TOKENS = 4000;
 const MAX_RESULT_CHARS = 4000;
 const STATE_TTL_MS = 15 * 60_000;
 // Stops short of the site-wide cap so a busy day here can't take the chat down.
-const GAME_DAILY_LIMIT_USD = 1.5;
+const GAME_DAILY_LIMIT_USD = 0.5;
 
 const SYSTEM_PROMPT = `You are the on-call data engineer for a small DuckDB pipeline. Someone has just tampered with the raw data and tests are failing. Find the root cause and fix it by changing model SQL.
 

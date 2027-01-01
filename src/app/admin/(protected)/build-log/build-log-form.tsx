@@ -1,6 +1,9 @@
+"use client";
+
+import { useState, useTransition } from "react";
 import { saveBuildLogEntry, deleteBuildLogEntry } from "./actions";
 import { formatStats, type Stat } from "@/lib/parse-stats";
-import { toDatetimeLocalValue } from "@/lib/datetime-input";
+import { PublishAtInput } from "@/components/publish-at-input";
 
 type CaseStudy = {
   id: string;
@@ -19,8 +22,29 @@ type CaseStudy = {
 };
 
 export function BuildLogForm({ caseStudy }: { caseStudy?: CaseStudy }) {
+  const [pending, startTransition] = useTransition();
+  const [saveError, setSaveError] = useState("");
+
+  // onSubmit rather than action: React resets an action's form when it
+  // returns, which would wipe the text just as we report it wasn't saved.
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    setSaveError("");
+    startTransition(async () => {
+      const result = await saveBuildLogEntry(formData);
+      if (result?.error) setSaveError(result.error);
+    });
+  }
+
+  function handleDelete() {
+    const formData = new FormData();
+    formData.set("id", caseStudy!.id);
+    startTransition(() => deleteBuildLogEntry(formData));
+  }
+
   return (
-    <form action={saveBuildLogEntry} className="flex flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       {caseStudy && <input type="hidden" name="id" value={caseStudy.id} />}
       <label className="flex flex-col gap-1.5 text-sm">
         Title
@@ -98,15 +122,7 @@ export function BuildLogForm({ caseStudy }: { caseStudy?: CaseStudy }) {
         <input type="checkbox" name="published" defaultChecked={caseStudy?.published} />
         Published
       </label>
-      <label className="flex flex-col gap-1.5 text-sm">
-        Publish at (optional — leave blank to publish immediately once checked above)
-        <input
-          type="datetime-local"
-          name="publish_at"
-          defaultValue={toDatetimeLocalValue(caseStudy?.publish_at)}
-          className="rounded-sm border border-line bg-surface px-3 py-2"
-        />
-      </label>
+      <PublishAtInput defaultIso={caseStudy?.publish_at} />
       {caseStudy && !caseStudy.published && (
         <p className="text-xs text-muted">
           Draft preview link:{" "}
@@ -115,17 +131,25 @@ export function BuildLogForm({ caseStudy }: { caseStudy?: CaseStudy }) {
           </span>
         </p>
       )}
+      {saveError && (
+        <p role="alert" className="text-sm text-rust">
+          {saveError}
+        </p>
+      )}
       <div className="flex items-center gap-3">
         <button
           type="submit"
-          className="rounded-sm bg-teal px-4 py-2 text-sm font-semibold text-ground"
+          disabled={pending}
+          className="rounded-sm bg-teal px-4 py-2 text-sm font-semibold text-ground disabled:opacity-60"
         >
-          Save
+          {pending ? "Saving…" : "Save"}
         </button>
         {caseStudy && (
           <button
-            formAction={deleteBuildLogEntry}
-            className="rounded-sm border border-rust px-4 py-2 text-sm text-rust"
+            type="button"
+            onClick={handleDelete}
+            disabled={pending}
+            className="rounded-sm border border-rust px-4 py-2 text-sm text-rust disabled:opacity-60"
           >
             Delete
           </button>

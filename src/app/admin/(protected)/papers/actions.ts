@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/require-admin";
+import { resolvePublishedAt } from "@/lib/publish-state";
 
 function slugify(title: string) {
   return title
@@ -20,13 +21,21 @@ export async function savePaper(formData: FormData) {
   const url = String(formData.get("url") ?? "").trim();
   const published = formData.get("published") === "on";
 
+  const { data: existing } = id
+    ? await admin.supabase
+        .from("papers")
+        .select("published, published_at")
+        .eq("id", id)
+        .maybeSingle()
+    : { data: null };
+
   const payload = {
     title,
     slug: slugify(title),
     description,
     url,
     published,
-    published_at: published ? new Date().toISOString() : null,
+    published_at: resolvePublishedAt(published, null, existing),
   };
 
   if (id) {

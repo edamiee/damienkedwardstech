@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { SITE_CONTENT_DEFAULTS, type SiteContentKey } from "@/lib/site-content";
 import { computeReadingMinutes } from "@/lib/reading-time";
 import { logContentChange } from "@/lib/audit-log";
+import { resolvePublishedAt } from "@/lib/publish-state";
 
 // Remote content endpoint — for the Hermes agent (or any authenticated
 // script/agent) to update the site without going through the /admin UI.
@@ -317,6 +318,13 @@ export async function POST(request: NextRequest) {
 
   const slug = slugify(title);
 
+  // Re-posting something already live updates it in place, original date kept.
+  const { data: existing } = await supabase
+    .from(type === "post" ? "posts" : type === "paper" ? "papers" : "case_studies")
+    .select("published, published_at")
+    .eq("slug", slug)
+    .maybeSingle();
+
   if (type === "post") {
     if (!body.body_markdown) {
       return NextResponse.json(
@@ -339,7 +347,7 @@ export async function POST(request: NextRequest) {
           is_site_post: body.is_site_post ?? false,
           reading_minutes: computeReadingMinutes(body.body_markdown),
           published,
-          published_at: published ? body.publish_at ?? new Date().toISOString() : null,
+          published_at: resolvePublishedAt(published, body.publish_at ?? null, existing),
           publish_at: body.publish_at ?? null,
           source: body.source ?? "agent",
           updated_at: new Date().toISOString(),
@@ -375,7 +383,7 @@ export async function POST(request: NextRequest) {
           description: body.description ?? null,
           url: body.url,
           published,
-          published_at: published ? new Date().toISOString() : null,
+          published_at: resolvePublishedAt(published, null, existing),
         },
         { onConflict: "slug" }
       )
@@ -409,7 +417,7 @@ export async function POST(request: NextRequest) {
         stats: Array.isArray(body.stats) ? body.stats : [],
         project_url: body.project_url ?? null,
         published,
-        published_at: published ? body.publish_at ?? new Date().toISOString() : null,
+        published_at: resolvePublishedAt(published, body.publish_at ?? null, existing),
         publish_at: body.publish_at ?? null,
         source: body.source ?? "agent",
         updated_at: new Date().toISOString(),

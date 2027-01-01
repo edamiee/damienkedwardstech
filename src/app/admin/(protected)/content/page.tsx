@@ -11,6 +11,9 @@ export default async function AdminSiteContentPage() {
         Edits go live immediately — no redeploy needed.
       </p>
 
+      {/* Separate form: as the first button in the main one, Enter in any
+          field would trigger "Regenerate now" instead of Save. */}
+      <form id="regenerate-weekly-insight" action={regenerateWeeklyInsight} />
       <form action={saveSiteContent} className="mt-8 flex flex-col gap-8">
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-1 text-xs font-semibold uppercase tracking-[0.1em] text-teal">
@@ -252,7 +255,8 @@ export default async function AdminSiteContentPage() {
             />
           </label>
           <button
-            formAction={regenerateWeeklyInsight}
+            type="submit"
+            form="regenerate-weekly-insight"
             className="self-start rounded-sm border border-teal px-4 py-2 text-sm font-semibold text-teal"
           >
             Regenerate now
@@ -508,6 +512,15 @@ export default async function AdminSiteContentPage() {
               className="h-4 w-4 accent-teal"
             />
             Get build log stats
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="mcp_pipeline_patterns_enabled"
+              defaultChecked={content.mcp_pipeline_patterns_enabled !== "false"}
+              className="h-4 w-4 accent-teal"
+            />
+            Search pipeline patterns
           </label>
         </fieldset>
 

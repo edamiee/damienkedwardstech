@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getRelatedContent } from "@/lib/related-content";
 import { liveFilter } from "@/lib/publish-filter";
 import { extractHeadings, renderMarkdownWithHeadingIds } from "@/lib/markdown";
@@ -28,7 +29,8 @@ export default async function WritingPostPage({
 
   let isPreview = false;
   if (!post && typeof preview === "string" && preview) {
-    const { data: draft } = await supabase
+    // RLS hides drafts from visitors — the token match is the authorization.
+    const { data: draft } = await createAdminClient()
       .from("posts")
       .select(SELECT)
       .eq("slug", slug)

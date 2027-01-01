@@ -4,6 +4,9 @@ import { liveFilter } from "@/lib/publish-filter";
 
 const BASE_URL = "https://damienkedwards.tech";
 
+// Without this the sitemap is frozen at build time and misses new posts.
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createAdminClient();
 

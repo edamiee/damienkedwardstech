@@ -117,15 +117,25 @@ export const SITE_CONTENT_DEFAULTS = {
 
 export type SiteContentKey = keyof typeof SITE_CONTENT_DEFAULTS;
 
+// Blank means "hide this" for these two; for every other key a blank row
+// falls back to its default.
+const BLANK_HIDES: SiteContentKey[] = ["ai_news_links", "how_it_works_related_link_slug"];
+
+export function resolveSiteContent(key: SiteContentKey, value: string | null | undefined): string {
+  if (value || (value === "" && BLANK_HIDES.includes(key))) return value;
+  return SITE_CONTENT_DEFAULTS[key];
+}
+
 export const getSiteContent = cache(
   async (): Promise<Record<SiteContentKey, string>> => {
     const supabase = await createClient();
     const { data } = await supabase.from("site_content").select("key, value");
 
-    const result = { ...SITE_CONTENT_DEFAULTS };
+    const result: Record<SiteContentKey, string> = { ...SITE_CONTENT_DEFAULTS };
     for (const row of data ?? []) {
-      if (row.key in result && row.value) {
-        result[row.key as SiteContentKey] = row.value;
+      if (row.key in result) {
+        const key = row.key as SiteContentKey;
+        result[key] = resolveSiteContent(key, row.value);
       }
     }
     return result;

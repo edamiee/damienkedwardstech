@@ -15,26 +15,32 @@ export async function logAiUsage(params: {
   inputTokens?: number | null;
   outputTokens?: number | null;
   totalTokens?: number | null;
+  cacheReadTokens?: number | null;
+  cacheWriteTokens?: number | null;
+  extraCostUsd?: number;
   errorMessage?: string | null;
 }): Promise<void> {
   try {
     const supabase = createAdminClient();
-    await supabase.from("ai_usage_log").insert({
+    const tokenCost = estimateCost(params.provider, params.model, params);
+    const { error } = await supabase.from("ai_usage_log").insert({
       provider: params.provider,
       model: params.model,
       operation: params.operation,
       status: params.status,
       latency_ms: params.latencyMs,
-      input_tokens: params.inputTokens ?? null,
+      input_tokens:
+        params.inputTokens == null
+          ? null
+          : params.inputTokens + (params.cacheReadTokens ?? 0) + (params.cacheWriteTokens ?? 0),
       output_tokens: params.outputTokens ?? null,
       total_tokens: params.totalTokens ?? null,
-      estimated_cost_usd: estimateCost(params.provider, params.model, {
-        inputTokens: params.inputTokens,
-        outputTokens: params.outputTokens,
-        totalTokens: params.totalTokens,
-      }),
+      estimated_cost_usd: tokenCost == null ? null : tokenCost + (params.extraCostUsd ?? 0),
       error_message: params.errorMessage ?? null,
     });
+    // supabase-js returns errors rather than throwing them. An unlogged call
+    // is also invisible to the daily spend cap, so make it loud.
+    if (error) console.error("failed to log AI usage", params.operation, error);
   } catch (err) {
     console.error("failed to log AI usage", params.operation, err);
   }

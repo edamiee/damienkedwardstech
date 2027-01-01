@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { approveFindingAction, discardFindingAction } from "./actions";
-import { DISCARD_REASONS, DISCARD_REASON_LABELS } from "./status";
+import { DISCARD_REASONS, DISCARD_REASON_LABELS } from "@/lib/discard-reasons";
 
 export default function FindingReviewControls({ id }: { id: string }) {
   const [isPending, startTransition] = useTransition();

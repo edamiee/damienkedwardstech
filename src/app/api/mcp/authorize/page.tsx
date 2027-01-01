@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/require-admin";
 import { randomToken, AUTH_CODE_TTL_MS } from "@/lib/mcp-oauth";
-import AuthorizeLoginForm from "./authorize-login-form";
+import { AdminSignInForm } from "@/components/admin-sign-in-form";
 
 function ErrorScreen({ message }: { message: string }) {
   return (
@@ -54,7 +54,12 @@ export default async function McpAuthorizePage({
 
   const admin = await requireAdmin();
   if (!admin) {
-    return <AuthorizeLoginForm clientName={client.client_name} />;
+    return (
+      <AdminSignInForm
+        title={`Sign in to authorize ${client.client_name ?? "this app"}`}
+        intro={`${client.client_name ?? "This app"} wants access to manage damienkedwardstech content on your behalf. Sign in with your admin account to continue.`}
+      />
+    );
   }
 
   // Re-bound to a locked string type — TS doesn't carry the `!redirectUri`

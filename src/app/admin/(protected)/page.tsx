@@ -2,44 +2,25 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCronHealth } from "@/lib/cron-runs";
 
+const SECTIONS = [
+  { href: "/admin/posts", label: "Blog posts", table: "posts" },
+  { href: "/admin/build-log", label: "Build log", table: "case_studies" },
+  { href: "/admin/papers", label: "Writing / documents", table: "papers" },
+  { href: "/admin/viewers", label: "Project viewer invites", table: "project_viewer_invites" },
+  { href: "/admin/projects", label: "Gated projects", table: "site_projects" },
+  { href: "/admin/nav", label: "Navigation links", table: "nav_links" },
+  { href: "/admin/services", label: '"What I do" cards', table: "home_services" },
+  { href: "/admin/subscribers", label: "Subscribers", table: "subscribers" },
+];
+
 export default async function AdminDashboard() {
   const supabase = await createClient();
-  const [
-    { count: postCount },
-    { count: caseStudyCount },
-    { count: paperCount },
-    { count: viewerCount },
-    { count: projectCount },
-    { count: navCount },
-    { count: serviceCount },
-    { count: subscriberCount },
-    cronHealth,
-  ] = await Promise.all([
-    supabase.from("posts").select("id", { count: "exact", head: true }),
-    supabase.from("case_studies").select("id", { count: "exact", head: true }),
-    supabase.from("papers").select("id", { count: "exact", head: true }),
-    supabase
-      .from("project_viewer_invites")
-      .select("email", { count: "exact", head: true }),
-    supabase.from("site_projects").select("id", { count: "exact", head: true }),
-    supabase.from("nav_links").select("id", { count: "exact", head: true }),
-    supabase.from("home_services").select("id", { count: "exact", head: true }),
-    supabase.from("subscribers").select("email", { count: "exact", head: true }),
+  const [cronHealth, ...counts] = await Promise.all([
     getCronHealth(),
+    ...SECTIONS.map((s) => supabase.from(s.table).select("*", { count: "exact", head: true })),
   ]);
 
   const failedJobs = cronHealth.filter((job) => job.status === "error");
-
-  const sections = [
-    { href: "/admin/posts", label: "Blog posts", count: postCount },
-    { href: "/admin/build-log", label: "Build log", count: caseStudyCount },
-    { href: "/admin/papers", label: "Writing / documents", count: paperCount },
-    { href: "/admin/viewers", label: "Project viewer invites", count: viewerCount },
-    { href: "/admin/projects", label: "Gated projects", count: projectCount },
-    { href: "/admin/nav", label: "Navigation links", count: navCount },
-    { href: "/admin/services", label: '"What I do" cards', count: serviceCount },
-    { href: "/admin/subscribers", label: "Subscribers", count: subscriberCount },
-  ];
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -76,14 +57,14 @@ export default async function AdminDashboard() {
       </Link>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        {sections.map((s) => (
+        {SECTIONS.map((s, i) => (
           <Link
             key={s.href}
             href={s.href}
             className="rounded-sm border border-line bg-surface px-5 py-4 hover:border-teal"
           >
             <p className="text-sm text-muted">{s.label}</p>
-            <p className="mt-1 font-data text-2xl">{s.count ?? 0}</p>
+            <p className="mt-1 font-data text-2xl">{counts[i].count ?? 0}</p>
           </Link>
         ))}
       </div>

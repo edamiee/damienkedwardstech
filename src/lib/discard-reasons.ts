@@ -1,8 +1,5 @@
-// Plain shared constants — deliberately NOT in actions.ts. A "use server"
-// file only preserves async-function exports across the client/server
-// boundary; a plain array export from that file comes through as undefined
-// on the client, crashing finding-review-controls.tsx's .map() call. Same
-// reasoning as topics/status.ts.
+// Kept out of research-findings.ts, which is server-only — the review
+// buttons at /admin/research-findings need this list in the browser.
 export const DISCARD_REASONS = [
   "already_covered",
   "too_marketing",

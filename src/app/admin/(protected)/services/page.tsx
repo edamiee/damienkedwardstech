@@ -1,5 +1,40 @@
 import { createClient } from "@/lib/supabase/server";
+import { RowCheckbox, RowForm, rowInput } from "../row-form";
 import { saveService, deleteService } from "./actions";
+
+type Service = { id: string; title: string; body: string; sort_order: number; visible: boolean };
+
+function ServiceForm({ service, nextOrder }: { service?: Service; nextOrder?: number }) {
+  const input = rowInput(service?.id);
+  return (
+    <RowForm id={service?.id} save={saveService} remove={deleteService} addLabel="Add card">
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          name="title"
+          placeholder="Title"
+          required={!service}
+          defaultValue={service?.title}
+          className={`w-48 ${input}`}
+        />
+        <input
+          name="sort_order"
+          type="number"
+          defaultValue={service?.sort_order ?? nextOrder}
+          className={`w-20 ${input}`}
+        />
+        <RowCheckbox name="visible" label="Visible" checked={service?.visible} />
+      </div>
+      <textarea
+        name="body"
+        rows={2}
+        placeholder="One or two sentences"
+        required={!service}
+        defaultValue={service?.body}
+        className={input}
+      />
+    </RowForm>
+  );
+}
 
 export default async function AdminServicesPage() {
   const supabase = await createClient();
@@ -7,8 +42,6 @@ export default async function AdminServicesPage() {
     .from("home_services")
     .select("id, title, body, sort_order, visible")
     .order("sort_order", { ascending: true });
-
-  const nextOrder = (services?.length ?? 0) * 10;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -19,86 +52,11 @@ export default async function AdminServicesPage() {
 
       <div className="mt-6 flex flex-col gap-3">
         {(services ?? []).map((service) => (
-          <form
-            key={service.id}
-            action={saveService}
-            className="flex flex-col gap-2 rounded-sm border border-line bg-surface p-3"
-          >
-            <input type="hidden" name="id" value={service.id} />
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                name="title"
-                defaultValue={service.title}
-                className="w-48 rounded-sm border border-line bg-ground px-2 py-1.5 text-sm"
-              />
-              <input
-                name="sort_order"
-                type="number"
-                defaultValue={service.sort_order}
-                className="w-20 rounded-sm border border-line bg-ground px-2 py-1.5 text-sm"
-              />
-              <label className="flex items-center gap-1.5 text-sm">
-                <input type="checkbox" name="visible" defaultChecked={service.visible} />
-                Visible
-              </label>
-            </div>
-            <textarea
-              name="body"
-              rows={2}
-              defaultValue={service.body}
-              className="rounded-sm border border-line bg-ground px-2 py-1.5 text-sm"
-            />
-            <div className="flex items-center gap-3">
-              <button
-                type="submit"
-                className="rounded-sm bg-teal px-3 py-1.5 text-sm font-semibold text-ground"
-              >
-                Save
-              </button>
-              <button formAction={deleteService} className="text-sm text-rust">
-                Delete
-              </button>
-            </div>
-          </form>
+          <ServiceForm key={service.id} service={service} />
         ))}
       </div>
 
-      <form
-        action={saveService}
-        className="mt-6 flex flex-col gap-2 rounded-sm border border-dashed border-line p-3"
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            name="title"
-            placeholder="Title"
-            required
-            className="w-48 rounded-sm border border-line bg-surface px-2 py-1.5 text-sm"
-          />
-          <input
-            name="sort_order"
-            type="number"
-            defaultValue={nextOrder}
-            className="w-20 rounded-sm border border-line bg-surface px-2 py-1.5 text-sm"
-          />
-          <label className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" name="visible" defaultChecked />
-            Visible
-          </label>
-        </div>
-        <textarea
-          name="body"
-          rows={2}
-          placeholder="One or two sentences"
-          required
-          className="rounded-sm border border-line bg-surface px-2 py-1.5 text-sm"
-        />
-        <button
-          type="submit"
-          className="self-start rounded-sm border border-teal px-3 py-1.5 text-sm font-semibold text-teal"
-        >
-          Add card
-        </button>
-      </form>
+      <ServiceForm nextOrder={(services?.length ?? 0) * 10} />
     </div>
   );
 }

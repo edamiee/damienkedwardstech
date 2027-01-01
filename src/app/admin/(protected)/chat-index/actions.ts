@@ -2,12 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/require-admin";
+import { assertAdmin } from "@/lib/require-admin";
 import { reindexContentEmbeddings } from "@/lib/chat-index";
 
 export async function reindexAction() {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  await assertAdmin();
 
   const { chunks } = await reindexContentEmbeddings();
   redirect(`/admin/chat-index?indexed=${chunks}`);
@@ -17,8 +16,7 @@ export async function reindexAction() {
 // admin-edited (defaults to the gap's raw question in the form) rather than
 // published verbatim — see supabase/migrations/0029_topic_suggestions.sql.
 export async function publishTopic(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const title = String(formData.get("title") ?? "").trim();
   const sourceGapQuestion = String(formData.get("source_gap_question") ?? "").trim();

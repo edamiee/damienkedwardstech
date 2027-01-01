@@ -1,13 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/require-admin";
+import { assertAdmin } from "@/lib/require-admin";
 import { approveFinding, discardFinding } from "@/lib/research-findings";
-import { DISCARD_REASONS, type DiscardReason } from "./status";
+import { DISCARD_REASONS, type DiscardReason } from "@/lib/discard-reasons";
 
 export async function approveFindingAction(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = String(formData.get("id") ?? "").trim();
   if (!id) return;
@@ -18,8 +17,7 @@ export async function approveFindingAction(formData: FormData) {
 }
 
 export async function discardFindingAction(formData: FormData) {
-  const admin = await requireAdmin();
-  if (!admin) throw new Error("Not authorized");
+  const admin = await assertAdmin();
 
   const id = String(formData.get("id") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim();

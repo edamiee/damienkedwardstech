@@ -29,11 +29,7 @@ export default async function NewsletterArchivePage() {
         {(issues ?? []).map((issue) => (
           <li key={issue.id} className="border-l-2 border-teal pl-5">
             <p className="font-data text-[11.5px] text-muted">
-              {new Date(issue.created_at).toLocaleDateString(undefined, {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
+              {new Date(issue.created_at).toLocaleDateString(undefined, { dateStyle: "long" })}
             </p>
             <p className="mt-2 max-w-[60ch] font-display text-lg italic leading-snug text-fg">
               {issue.content}

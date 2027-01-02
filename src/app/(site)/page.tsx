@@ -8,6 +8,9 @@ import { formatRelativeTime } from "@/lib/format-relative-time";
 import { TerrainHero } from "@/components/terrain-hero";
 import { NewsletterForm } from "@/components/newsletter-form";
 
+const hostname = (url: string) =>
+  URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : "";
+
 export default async function HomePage() {
   const [content, services, hermesActivity] = await Promise.all([
     getSiteContent(),
@@ -17,17 +20,7 @@ export default async function HomePage() {
 
   const testimonials =
     content.testimonials_enabled === "true" ? await getTestimonials() : [];
-  const aiNews = parsePairs(content.ai_news_links).map((item) => ({
-    title: item.title,
-    link: item.detail,
-    source: (() => {
-      try {
-        return new URL(item.detail).hostname.replace(/^www\./, "");
-      } catch {
-        return "";
-      }
-    })(),
-  }));
+  const aiNews = parsePairs(content.ai_news_links);
 
   return (
     <div className="mx-auto max-w-4xl px-6">
@@ -107,9 +100,7 @@ export default async function HomePage() {
       </section>
 
       <section className="mt-8 border-l-2 border-teal py-8 pl-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Note of the week
-        </p>
+        <p className="section-label">Note of the week</p>
         <p className="mt-2 max-w-[55ch] font-display text-lg italic leading-snug text-fg">
           {content.weekly_ai_insight}
         </p>
@@ -117,9 +108,7 @@ export default async function HomePage() {
       </section>
 
       <section className="py-14">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          What I do
-        </h2>
+        <h2 className="mb-4 section-label">What I do</h2>
         <div className="grid gap-6 sm:grid-cols-3">
           {services.map((item) => (
             <div key={item.id}>
@@ -132,9 +121,7 @@ export default async function HomePage() {
 
       {testimonials.length > 0 && (
         <section className="border-t border-line py-14">
-          <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-            What people say
-          </h2>
+          <h2 className="mb-4 section-label">What people say</h2>
           <div className="grid gap-8 sm:grid-cols-2">
             {testimonials.map((t) => (
               <blockquote key={t.id} className="border-l-2 border-teal pl-5">
@@ -153,21 +140,19 @@ export default async function HomePage() {
 
       {aiNews.length > 0 && (
         <section className="border-t border-line py-14">
-          <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-            Latest in AI
-          </h2>
+          <h2 className="mb-4 section-label">Latest in AI</h2>
           <ul className="max-h-[20rem] divide-y divide-line overflow-y-auto rounded-sm border border-line">
             {aiNews.map((item) => (
-              <li key={item.link} className="px-4 py-3.5">
+              <li key={item.detail} className="px-4 py-3.5">
                 <a
-                  href={item.link}
+                  href={item.detail}
                   target="_blank"
                   rel="noreferrer"
                   className="group flex items-baseline justify-between gap-4"
                 >
                   <span className="text-sm group-hover:text-teal">{item.title}</span>
                   <span className="whitespace-nowrap font-data text-[11px] text-muted">
-                    {item.source}
+                    {hostname(item.detail)}
                   </span>
                 </a>
               </li>

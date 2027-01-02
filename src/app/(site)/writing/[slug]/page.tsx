@@ -1,15 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getEntry } from "@/lib/get-entry";
 import { getRelatedContent } from "@/lib/related-content";
 import { liveFilter } from "@/lib/publish-filter";
-import { extractHeadings, renderMarkdownWithHeadingIds } from "@/lib/markdown";
+import { renderPost } from "@/lib/markdown";
+import { RelatedLinks } from "@/components/entry-parts";
 
 export const revalidate = 60;
-
-const SELECT =
-  "id, title, body_markdown, cover_image_url, tags, reading_minutes, published_at, published, preview_token, series, series_order, is_site_post";
 
 export default async function WritingPostPage({
   params,
@@ -17,36 +15,12 @@ export default async function WritingPostPage({
 }: PageProps<"/writing/[slug]">) {
   const { slug } = await params;
   const { preview } = await searchParams;
-  const supabase = await createClient();
-
-  let { data: post } = await supabase
-    .from("posts")
-    .select(SELECT)
-    .eq("slug", slug)
-    .eq("published", true)
-    .or(liveFilter())
-    .maybeSingle();
-
-  let isPreview = false;
-  if (!post && typeof preview === "string" && preview) {
-    // RLS hides drafts from visitors — the token match is the authorization.
-    const { data: draft } = await createAdminClient()
-      .from("posts")
-      .select(SELECT)
-      .eq("slug", slug)
-      .eq("preview_token", preview)
-      .maybeSingle();
-    if (draft) {
-      post = draft;
-      isPreview = true;
-    }
-  }
-
+  const { entry: post, isPreview } = await getEntry("posts", slug, preview);
   if (!post) notFound();
 
-  const [html, related, seriesPosts] = await Promise.all([
-    renderMarkdownWithHeadingIds(post.body_markdown),
-    isPreview ? Promise.resolve([]) : getRelatedContent("post", post.id),
+  const supabase = await createClient();
+  const [related, seriesPosts] = await Promise.all([
+    isPreview ? [] : getRelatedContent("post", post.id),
     post.series && !isPreview
       ? supabase
           .from("posts")
@@ -56,9 +30,9 @@ export default async function WritingPostPage({
           .or(liveFilter())
           .order("series_order", { ascending: true })
           .then((r) => r.data ?? [])
-      : Promise.resolve([]),
+      : [],
   ]);
-  const headings = extractHeadings(post.body_markdown);
+  const { html, headings } = renderPost(post.body_markdown);
   const seriesIndex = seriesPosts.findIndex((p) => p.slug === slug);
   const seriesPrev = seriesIndex > 0 ? seriesPosts[seriesIndex - 1] : null;
   const seriesNext =
@@ -92,11 +66,7 @@ export default async function WritingPostPage({
       )}
       {post.published_at && (
         <p className="font-data text-[11.5px] text-muted">
-          {new Date(post.published_at).toLocaleDateString(undefined, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
+          {new Date(post.published_at).toLocaleDateString(undefined, { dateStyle: "long" })}
           {" · "}
           {post.reading_minutes} min read
         </p>
@@ -159,26 +129,11 @@ export default async function WritingPostPage({
         </nav>
       )}
       <div
-        className="prose prose-neutral mt-8 max-w-[65ch] text-[15.5px] leading-relaxed [&_a]:text-teal [&_h2]:font-display [&_h2]:text-xl [&_h2]:mt-8 [&_h3]:font-display [&_h3]:text-lg [&_h3]:mt-6 [&_p]:mt-4 [&_ul]:mt-4 [&_ul]:list-disc [&_ul]:pl-5"
+        className="mt-8 max-w-[65ch] text-[15.5px] leading-relaxed [&_a]:text-teal [&_h2]:font-display [&_h2]:text-xl [&_h2]:mt-8 [&_h3]:font-display [&_h3]:text-lg [&_h3]:mt-6 [&_p]:mt-4 [&_ul]:mt-4 [&_ul]:list-disc [&_ul]:pl-5"
         dangerouslySetInnerHTML={{ __html: html }}
       />
 
-      {related.length > 0 && (
-        <div className="mt-14 border-t border-line pt-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-teal">
-            Related
-          </p>
-          <ul className="mt-4 flex flex-col gap-3">
-            {related.map((r) => (
-              <li key={r.url_path + r.title}>
-                <Link href={r.url_path} className="text-[15px] hover:text-teal">
-                  {r.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <RelatedLinks items={related} />
     </article>
   );
 }

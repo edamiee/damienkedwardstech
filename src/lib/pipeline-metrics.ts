@@ -71,35 +71,21 @@ export async function getPipelineCommitCalendar(): Promise<CommitCalendarDay[]> 
   }));
 }
 
-export type CommitCalendarWeek = { date: string | null; count: number }[];
-
-// Lays out the last ~53 weeks as GitHub does: columns are weeks, rows are
-// Sun–Sat, padded with null-date cells so the grid stays a clean rectangle
-// even though the data window doesn't start on a Sunday.
-export function buildCommitCalendarWeeks(
-  days: CommitCalendarDay[],
-  weekCount = 53
-): CommitCalendarWeek[] {
+// The last 53 weeks the way GitHub draws them: one column per week, Sunday at
+// the top.
+export function buildCommitCalendarWeeks(days: CommitCalendarDay[]): CommitCalendarDay[][] {
   const counts = new Map(days.map((d) => [d.date, d.count]));
-
   const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const end = new Date(today);
-  const start = new Date(end);
-  start.setUTCDate(start.getUTCDate() - (weekCount * 7 - 1));
-  // Roll back to the Sunday on/before `start` so every week is a full column.
-  start.setUTCDate(start.getUTCDate() - start.getUTCDay());
+  const day = new Date(today);
+  day.setUTCDate(day.getUTCDate() - (53 * 7 - 1));
+  day.setUTCDate(day.getUTCDate() - day.getUTCDay());
 
-  const cells: { date: string | null; count: number }[] = [];
-  for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
-    const iso = d.toISOString().slice(0, 10);
-    cells.push({ date: iso, count: counts.get(iso) ?? 0 });
+  const weeks: CommitCalendarDay[][] = [];
+  for (; day <= today; day.setUTCDate(day.getUTCDate() + 1)) {
+    if (day.getUTCDay() === 0) weeks.push([]);
+    const date = day.toISOString().slice(0, 10);
+    weeks[weeks.length - 1].push({ date, count: counts.get(date) ?? 0 });
   }
-  // Pad the final week out to a full 7 days.
-  while (cells.length % 7 !== 0) cells.push({ date: null, count: 0 });
-
-  const weeks: CommitCalendarWeek[] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return weeks;
 }
 

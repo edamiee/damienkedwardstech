@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getAiOpsSummary } from "@/lib/ai-usage";
 import { getSiteContent } from "@/lib/site-content";
+import { StatusCard } from "@/components/status-card";
 
 // Matches /agent-activity's own revalidate — this page's "Live" framing
 // shouldn't ride on getSiteContent()'s cookies() call forcing dynamic
@@ -44,9 +45,7 @@ export default async function AiOpsPage() {
       </p>
 
       <section className="mt-12">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          All time
-        </h2>
+        <h2 className="mb-4 section-label">All time</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-sm border border-line bg-surface p-4">
             <p className="font-display text-2xl text-teal">{formatUsd(summary.allTime.costUsd)}</p>
@@ -57,10 +56,10 @@ export default async function AiOpsPage() {
             <p className="mt-0.5 text-[11.5px] text-muted">API calls logged</p>
           </div>
           {summary.allTime.byProvider.map((p) => (
-            <div key={p.provider} className="rounded-sm border border-line bg-surface p-4">
+            <div key={p.name} className="rounded-sm border border-line bg-surface p-4">
               <p className="font-display text-2xl text-teal">{formatUsd(p.costUsd)}</p>
               <p className="mt-0.5 text-[11.5px] text-muted">
-                <span className="capitalize">{p.provider}</span> · {p.calls.toLocaleString()} calls
+                <span className="capitalize">{p.name}</span> · {p.calls.toLocaleString()} calls
               </p>
             </div>
           ))}
@@ -68,41 +67,26 @@ export default async function AiOpsPage() {
       </section>
 
       <section className="mt-14">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Last 30 days
-        </h2>
-        <div className="rounded-sm border border-line bg-surface p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-data text-[11.5px] font-semibold uppercase tracking-[0.06em] text-teal">
-              Reliability
-            </p>
-            <span
-              className={`h-2 w-2 shrink-0 rounded-full ${
-                summary.last30d.successRate === null || summary.last30d.successRate >= 0.98
-                  ? "bg-teal-soft"
-                  : "bg-rust"
-              }`}
-            />
-          </div>
-          <p className="mt-1.5 text-[13px] text-muted">
-            {summary.last30d.calls === 0
-              ? "No calls in the last 30 days"
-              : `${(summary.last30d.successRate! * 100).toFixed(1)}% success · avg ${summary.last30d.avgLatencyMs}ms latency · ${summary.last30d.calls.toLocaleString()} calls · ${formatUsd(summary.last30d.costUsd)} spent`}
-          </p>
-        </div>
+        <h2 className="mb-4 section-label">Last 30 days</h2>
+        <StatusCard
+          title="Reliability"
+          dot={(summary.last30d.successRate ?? 1) >= 0.98 ? "bg-teal-soft" : "bg-rust"}
+        >
+          {summary.last30d.successRate === null
+            ? "No calls in the last 30 days"
+            : `${(summary.last30d.successRate * 100).toFixed(1)}% success · avg ${summary.last30d.avgLatencyMs}ms latency · ${summary.last30d.calls.toLocaleString()} calls · ${formatUsd(summary.last30d.costUsd)} spent`}
+        </StatusCard>
       </section>
 
       <section className="mt-14">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Where it goes
-        </h2>
+        <h2 className="mb-4 section-label">Where it goes</h2>
         {summary.byOperation.length === 0 ? (
           <p className="text-sm text-muted">Nothing logged yet.</p>
         ) : (
           <ul className="divide-y divide-line rounded-sm border border-line bg-surface">
             {summary.byOperation.map((op) => (
-              <li key={op.operation} className="flex items-center justify-between gap-4 px-4 py-3">
-                <p className="text-sm">{OPERATION_LABELS[op.operation] ?? op.operation}</p>
+              <li key={op.name} className="flex items-center justify-between gap-4 px-4 py-3">
+                <p className="text-sm">{OPERATION_LABELS[op.name] ?? op.name}</p>
                 <p className="shrink-0 whitespace-nowrap font-data text-[11.5px] text-muted">
                   {formatUsd(op.costUsd)} · {op.calls.toLocaleString()} calls
                 </p>

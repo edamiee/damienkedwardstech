@@ -37,27 +37,17 @@ export default async function ResearchIndexPage({ searchParams }: PageProps<"/re
       </p>
 
       <div className="mt-8 flex flex-wrap gap-2">
-        <Link
-          href="/research"
-          className={`rounded-sm border px-2.5 py-1 font-data text-[11.5px] ${
-            !vendor
-              ? "border-teal bg-teal text-ground"
-              : "border-line bg-surface text-muted hover:text-fg"
-          }`}
-        >
-          All
-        </Link>
-        {VENDORS.map((v) => (
+        {[undefined, ...VENDORS].map((v) => (
           <Link
-            key={v}
-            href={`/research?vendor=${v}`}
+            key={v ?? "all"}
+            href={v ? `/research?vendor=${v}` : "/research"}
             className={`rounded-sm border px-2.5 py-1 font-data text-[11.5px] ${
               vendor === v
                 ? "border-teal bg-teal text-ground"
                 : "border-line bg-surface text-muted hover:text-fg"
             }`}
           >
-            {VENDOR_LABELS[v]}
+            {v ? VENDOR_LABELS[v] : "All"}
           </Link>
         ))}
       </div>
@@ -76,11 +66,7 @@ export default async function ResearchIndexPage({ searchParams }: PageProps<"/re
                 </span>
                 <span className="text-muted">·</span>
                 <span className="font-data text-[10.5px] text-muted">
-                  {new Date(f.found_at).toLocaleDateString(undefined, {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
+                  {new Date(f.found_at).toLocaleDateString(undefined, { dateStyle: "medium" })}
                 </span>
               </div>
               <span className="mt-1.5 block font-display text-xl group-hover:text-teal">

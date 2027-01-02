@@ -11,14 +11,11 @@ const DESKTOP_CONFIG = `{
   }
 }`;
 
-function CodeBlock({ children, label }: { children: string; label?: string }) {
+function CodeBlock({ children }: { children: string }) {
   return (
-    <div className="mt-2">
-      {label && <p className="mb-1 text-[11.5px] text-muted">{label}</p>}
-      <pre className="max-w-full overflow-x-auto rounded-sm border border-line bg-ground p-3 font-data text-[11.5px] leading-relaxed text-fg">
-        {children}
-      </pre>
-    </div>
+    <pre className="mt-2 max-w-full overflow-x-auto rounded-sm border border-line bg-ground p-3 font-data text-[11.5px] leading-relaxed text-fg">
+      {children}
+    </pre>
   );
 }
 
@@ -54,9 +51,7 @@ export default async function ConnectYourAiPage() {
       </div>
 
       <section className="mt-12">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          What it can do (public tier, no auth)
-        </h2>
+        <h2 className="mb-4 section-label">What it can do (public tier, no auth)</h2>
         <ul className="grid gap-3 sm:grid-cols-3">
           {[
             { name: "search_content", body: "Semantic search over everything published here." },
@@ -72,16 +67,12 @@ export default async function ConnectYourAiPage() {
       </section>
 
       <section className="mt-12">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Claude Code
-        </h2>
+        <h2 className="mb-4 section-label">Claude Code</h2>
         <CodeBlock>{`claude mcp add --transport http damienkedwardstech ${BASE_URL}/api/mcp`}</CodeBlock>
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Claude Desktop
-        </h2>
+        <h2 className="mb-4 section-label">Claude Desktop</h2>
         <p className="max-w-[60ch] text-[13.5px] text-muted">
           Settings → Connectors → Add custom connector — or edit{" "}
           <code className="font-data text-[12.5px] text-fg">claude_desktop_config.json</code>{" "}
@@ -91,9 +82,7 @@ export default async function ConnectYourAiPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Claude web (claude.ai)
-        </h2>
+        <h2 className="mb-4 section-label">Claude web (claude.ai)</h2>
         <p className="max-w-[60ch] text-[13.5px] text-muted">
           Customize → Connectors → Add custom connector → paste{" "}
           <code className="font-data text-[12.5px] text-fg">{BASE_URL}/api/mcp</code> → Add.
@@ -103,9 +92,7 @@ export default async function ConnectYourAiPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Anything else (Cursor, Windsurf, a custom script)
-        </h2>
+        <h2 className="mb-4 section-label">Anything else (Cursor, Windsurf, a custom script)</h2>
         <p className="max-w-[60ch] text-[13.5px] text-muted">
           Same URL works for any client that speaks MCP over Streamable HTTP. Quick sanity check
           with <code className="font-data text-[12.5px] text-fg">curl</code>:

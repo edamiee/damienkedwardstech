@@ -2,6 +2,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { liveFilter } from "@/lib/publish-filter";
 import { getRecentShippedCommits } from "@/lib/github-activity";
+import { splitList } from "@/lib/content-pairs";
+import { Chips } from "@/components/entry-parts";
 
 export const revalidate = 60;
 
@@ -56,38 +58,21 @@ export default async function BuildLogIndexPage() {
       )}
 
       <ul className="mt-10 divide-y divide-line">
-        {(caseStudies ?? []).map((cs) => {
-          const stack: string[] = (cs.stack ?? "")
-            .split(",")
-            .map((s: string) => s.trim())
-            .filter(Boolean);
-          return (
-            <li key={cs.slug} className="py-6">
-              <Link href={`/build-log/${cs.slug}`} className="group block">
-                <span className="font-display text-xl group-hover:text-teal">
-                  {cs.title}
+        {(caseStudies ?? []).map((cs) => (
+          <li key={cs.slug} className="py-6">
+            <Link href={`/build-log/${cs.slug}`} className="group block">
+              <span className="font-display text-xl group-hover:text-teal">
+                {cs.title}
+              </span>
+              {cs.summary && (
+                <span className="mt-1.5 block max-w-[60ch] text-sm text-muted">
+                  {cs.summary}
                 </span>
-                {cs.summary && (
-                  <span className="mt-1.5 block max-w-[60ch] text-sm text-muted">
-                    {cs.summary}
-                  </span>
-                )}
-                {stack.length > 0 && (
-                  <span className="mt-3 flex flex-wrap gap-2">
-                    {stack.map((item: string) => (
-                      <span
-                        key={item}
-                        className="rounded-sm border border-line bg-surface px-2.5 py-1 text-[11.5px] text-muted"
-                      >
-                        {item}
-                      </span>
-                    ))}
-                  </span>
-                )}
-              </Link>
-            </li>
-          );
-        })}
+              )}
+              <Chips items={splitList(cs.stack, ",")} className="mt-3" />
+            </Link>
+          </li>
+        ))}
         {(!caseStudies || caseStudies.length === 0) && (
           <li className="py-6 text-sm text-muted">
             Nothing published yet — check back soon.

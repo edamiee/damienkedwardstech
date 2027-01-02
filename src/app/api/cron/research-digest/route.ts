@@ -4,6 +4,9 @@ import { generateResearchDigest } from "@/lib/research-digest";
 import { reindexContentEmbeddings } from "@/lib/chat-index";
 import { recordCronRun } from "@/lib/cron-runs";
 
+// Reindexing can wait out Voyage's per-minute limits.
+export const maxDuration = 300;
+
 // Hit weekly by Vercel Cron (see vercel.json), ahead of Monday's
 // weekly-insight — same auth shape as that route: Vercel sends
 // `Authorization: Bearer $CRON_SECRET` automatically on cron-triggered

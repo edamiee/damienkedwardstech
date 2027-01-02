@@ -4,13 +4,21 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/require-admin";
 import { reindexContentEmbeddings } from "@/lib/chat-index";
+import { VoyageRateLimitError } from "@/lib/voyage";
 
 export async function reindexAction() {
   const admin = await requireAdmin();
   if (!admin) throw new Error("Not authorized");
 
-  const { chunks } = await reindexContentEmbeddings();
-  redirect(`/admin/chat-index?indexed=${chunks}`);
+  let result: string;
+  try {
+    const { chunks, embedded } = await reindexContentEmbeddings();
+    result = `indexed=${chunks}&embedded=${embedded}`;
+  } catch (err) {
+    console.error("reindex failed", err);
+    result = `failed=${err instanceof VoyageRateLimitError ? "rate-limit" : "error"}`;
+  }
+  redirect(`/admin/chat-index?${result}`);
 }
 
 // Promotes a content gap into a public /write-next topic. The title is

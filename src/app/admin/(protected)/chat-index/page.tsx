@@ -1,6 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reindexAction, publishTopic } from "./actions";
+import { RebuildButton } from "./rebuild-button";
 import { formatRelativeTime } from "@/lib/format-relative-time";
+
+// A full rebuild on Voyage's free tier has to wait out its per-minute limits.
+export const maxDuration = 300;
 
 type GapSource = "chat_gap" | "chat_downvote" | "search_gap";
 
@@ -47,7 +51,7 @@ function groupGaps(rows: { question: string; created_at: string; source: GapSour
 export default async function AdminChatIndexPage({
   searchParams,
 }: PageProps<"/admin/chat-index">) {
-  const { indexed } = await searchParams;
+  const { indexed, embedded, failed } = await searchParams;
   const supabase = createAdminClient();
   const { count } = await supabase
     .from("content_embeddings")
@@ -83,15 +87,19 @@ export default async function AdminChatIndexPage({
           Currently indexed: <span className="font-data">{count ?? 0}</span> chunks
         </p>
         {indexed !== undefined && (
-          <p className="mt-2 text-sm text-teal">Reindexed — {indexed} chunks embedded.</p>
+          <p className="mt-2 text-sm text-teal">
+            Up to date: {indexed} chunks, {embedded} new or changed.
+          </p>
+        )}
+        {failed !== undefined && (
+          <p role="alert" className="mt-2 text-sm text-rust">
+            {failed === "rate-limit"
+              ? "Voyage is rate limiting us. Wait a minute and try again. Progress so far is saved."
+              : "The rebuild failed. What was already indexed still works. Try again, or check the logs."}
+          </p>
         )}
         <form action={reindexAction} className="mt-4">
-          <button
-            type="submit"
-            className="rounded-sm bg-teal px-4 py-2 text-sm font-semibold text-ground"
-          >
-            Rebuild index now
-          </button>
+          <RebuildButton />
         </form>
       </div>
 

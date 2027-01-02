@@ -3,6 +3,8 @@ import { logAiUsage } from "@/lib/ai-usage";
 
 const MODEL = "voyage-4";
 
+export class VoyageRateLimitError extends Error {}
+
 // Thin wrapper around Voyage AI's embeddings API — Anthropic's recommended
 // embeddings partner, since Claude has no native embeddings endpoint. Used
 // both to index published content (input_type "document") and to embed a
@@ -42,7 +44,8 @@ export async function embedTexts(
 
   if (!res.ok) {
     const text = await res.text();
-    const err = new Error(`Voyage API error ${res.status}: ${text}`);
+    const ErrorType = res.status === 429 ? VoyageRateLimitError : Error;
+    const err = new ErrorType(`Voyage API error ${res.status}: ${text}`);
     await logAiUsage({
       provider: "voyage",
       model: MODEL,

@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { embedTexts } from "@/lib/voyage";
+import { embedTexts, VoyageRateLimitError } from "@/lib/voyage";
 import { chunkText } from "@/lib/chunk-text";
 import { liveFilter } from "@/lib/publish-filter";
 
@@ -13,36 +13,84 @@ type EmbeddingRow = {
   is_site_post: boolean;
 };
 
-const DELETE_ALL_FILTER = "00000000-0000-0000-0000-000000000000";
-const EMBED_BATCH = 50; // stays well under Voyage's per-request input limit
+// Voyage's free tier allows 3 requests and 10K tokens a minute. Small batches
+// fit under the token limit, and a throttled one waits for the next window.
+const MAX_BATCH_CHARS = 12_000; // about 2,600 tokens
+const RATE_LIMIT_WAIT_MS = 21_000;
+const MAX_ATTEMPTS = 4;
 
-// Rebuilds public.content_embeddings from every currently-published post,
+// Matches the table's unique constraint: one row per chunk of each source.
+const chunkKey = (r: Pick<EmbeddingRow, "source_type" | "source_id" | "chunk_text">) =>
+  `${r.source_type}:${r.source_id}:${r.chunk_text}`;
+
+function toBatches(rows: EmbeddingRow[]): EmbeddingRow[][] {
+  const batches: EmbeddingRow[][] = [];
+  let chars = Infinity;
+  for (const row of rows) {
+    if (chars + row.chunk_text.length > MAX_BATCH_CHARS) {
+      batches.push([]);
+      chars = 0;
+    }
+    batches[batches.length - 1].push(row);
+    chars += row.chunk_text.length;
+  }
+  return batches;
+}
+
+async function embedWithRetry(texts: string[]): Promise<number[][]> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await embedTexts(texts, "document", "reindex");
+    } catch (err) {
+      if (!(err instanceof VoyageRateLimitError) || attempt === MAX_ATTEMPTS) throw err;
+      await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_WAIT_MS));
+    }
+  }
+}
+
+// Syncs public.content_embeddings with every currently-published post,
 // paper, and case study, plus a teaser (name + description only, never the
 // URL) for each visible gated project. Run from /admin/chat-index whenever
 // content changes — there's no automatic trigger, so a stale index just
 // means the chat answers from slightly older content, not broken content.
-export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
+//
+// Only new or changed chunks are embedded, and old ones are removed last, so a
+// failure partway through leaves the chat with everything it already had.
+export async function reindexContentEmbeddings(): Promise<{ chunks: number; embedded: number }> {
   const supabase = createAdminClient();
 
-  const [{ data: posts }, { data: papers }, { data: caseStudies }, { data: projects }, { data: findings }] =
-    await Promise.all([
-      supabase
-        .from("posts")
-        .select("id, slug, title, body_markdown, is_site_post")
-        .eq("published", true)
-        .or(liveFilter()),
-      supabase.from("papers").select("id, title, description, url").eq("published", true),
-      supabase
-        .from("case_studies")
-        .select("id, slug, title, summary, problem, approach, outcome")
-        .eq("published", true)
-        .or(liveFilter()),
-      supabase.from("site_projects").select("id, name, description").eq("visible", true),
-      supabase
-        .from("research_findings")
-        .select("id, slug, title, what_changed, why_it_matters")
-        .eq("status", "approved"),
-    ]);
+  const results = await Promise.all([
+    supabase
+      .from("posts")
+      .select("id, slug, title, body_markdown, is_site_post")
+      .eq("published", true)
+      .or(liveFilter()),
+    supabase.from("papers").select("id, title, description, url").eq("published", true),
+    supabase
+      .from("case_studies")
+      .select("id, slug, title, summary, problem, approach, outcome")
+      .eq("published", true)
+      .or(liveFilter()),
+    supabase.from("site_projects").select("id, name, description").eq("visible", true),
+    supabase
+      .from("research_findings")
+      .select("id, slug, title, what_changed, why_it_matters")
+      .eq("status", "approved"),
+    supabase
+      .from("content_embeddings")
+      .select("id, source_type, source_id, title, url_path, chunk_text, is_site_post"),
+  ]);
+  // A failed read looks like "nothing published", which would empty the index.
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+  const [
+    { data: posts },
+    { data: papers },
+    { data: caseStudies },
+    { data: projects },
+    { data: findings },
+    { data: existing },
+  ] = results;
 
   const rows: EmbeddingRow[] = [];
 
@@ -125,24 +173,30 @@ export async function reindexContentEmbeddings(): Promise<{ chunks: number }> {
     }
   }
 
-  await supabase.from("content_embeddings").delete().neq("id", DELETE_ALL_FILTER);
+  const wanted = new Map(rows.map((r) => [chunkKey(r), r]));
+  const current = new Map((existing ?? []).map((r) => [chunkKey(r), r]));
 
-  if (rows.length === 0) {
-    return { chunks: 0 };
-  }
+  const changed = [...wanted].flatMap(([key, row]) => {
+    const old = current.get(key);
+    const same =
+      old?.title === row.title && old.url_path === row.url_path && old.is_site_post === row.is_site_post;
+    return same ? [] : [row];
+  });
 
-  for (let i = 0; i < rows.length; i += EMBED_BATCH) {
-    const batch = rows.slice(i, i + EMBED_BATCH);
-    const embeddings = await embedTexts(
-      batch.map((r) => r.chunk_text),
-      "document",
-      "reindex"
-    );
-    const { error } = await supabase.from("content_embeddings").insert(
-      batch.map((r, j) => ({ ...r, embedding: embeddings[j] }))
+  for (const batch of toBatches(changed)) {
+    const embeddings = await embedWithRetry(batch.map((r) => r.chunk_text));
+    const { error } = await supabase.from("content_embeddings").upsert(
+      batch.map((r, i) => ({ ...r, embedding: embeddings[i] })),
+      { onConflict: "source_type,source_id,chunk_text" }
     );
     if (error) throw new Error(error.message);
   }
 
-  return { chunks: rows.length };
+  const staleIds = [...current].filter(([key]) => !wanted.has(key)).map(([, r]) => r.id);
+  if (staleIds.length > 0) {
+    const { error } = await supabase.from("content_embeddings").delete().in("id", staleIds);
+    if (error) throw new Error(error.message);
+  }
+
+  return { chunks: wanted.size, embedded: changed.length };
 }

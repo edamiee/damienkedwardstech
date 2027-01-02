@@ -1,15 +1,18 @@
 import { createClient } from "@/lib/supabase/server";
-import { getGithubLinks } from "@/lib/github-links";
 
 export default async function ProjectsIndexPage() {
   const supabase = await createClient();
-  const [{ data: projects }, githubLinks] = await Promise.all([
+  const [{ data: projects }, { data: githubLinks }] = await Promise.all([
     supabase
       .from("site_projects")
       .select("name, description, url, image_url")
       .eq("visible", true)
       .order("sort_order", { ascending: true }),
-    getGithubLinks(),
+    supabase
+      .from("github_links")
+      .select("id, label, url")
+      .eq("visible", true)
+      .order("sort_order", { ascending: true }),
   ]);
 
   return (
@@ -19,7 +22,7 @@ export default async function ProjectsIndexPage() {
         access granted<span className="cursor" />
       </h1>
 
-      {githubLinks.length > 0 && (
+      {githubLinks && githubLinks.length > 0 && (
         <div className="mt-6">
           <p className="text-xs uppercase tracking-[0.2em] text-term-fg-dim">
             ── github repositories ──

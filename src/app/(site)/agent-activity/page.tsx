@@ -9,6 +9,7 @@ import { formatRelativeTime } from "@/lib/format-relative-time";
 import { AUDIT_SOURCE_LABELS } from "@/lib/audit-log";
 import { getSiteContent } from "@/lib/site-content";
 import { getCronHealth } from "@/lib/cron-runs";
+import { StatusCard } from "@/components/status-card";
 
 // Explicit bound on how stale this can get, matching the pipeline build
 // log entry's own revalidate — this page's "Live" framing shouldn't be
@@ -46,101 +47,54 @@ export default async function AgentActivityPage() {
       </p>
 
       <section className="mt-12">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Status
-        </h2>
+        <h2 className="mb-4 section-label">Status</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {sourceStatus.map((s) => (
-            <div
-              key={s.source}
-              className="rounded-sm border border-line bg-surface p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-data text-[11.5px] font-semibold uppercase tracking-[0.06em] text-teal">
-                  {s.label}
-                </p>
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${
-                    s.lastActive ? "bg-teal-soft" : "bg-line"
-                  }`}
-                />
-              </div>
-              <p className="mt-1.5 text-[13px] text-muted">
-                {s.lastActive
-                  ? `Last active ${formatRelativeTime(s.lastActive)}`
-                  : "No activity yet"}
-                {" · "}
-                {s.totalCount} write{s.totalCount === 1 ? "" : "s"} total
-              </p>
-            </div>
+            <StatusCard key={s.source} title={s.label} dot={s.lastActive ? "bg-teal-soft" : "bg-line"}>
+              {s.lastActive ? `Last active ${formatRelativeTime(s.lastActive)}` : "No activity yet"}
+              {" · "}
+              {s.totalCount} write{s.totalCount === 1 ? "" : "s"} total
+            </StatusCard>
           ))}
 
           {pipelineStatus.map((p) => (
-            <a
+            <StatusCard
               key={p.name}
+              title={`${p.name} ↗`}
+              dot={p.active && p.lastSuccess ? "bg-teal-soft" : "bg-rust"}
               href={p.htmlUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-sm border border-line bg-surface p-4 transition-colors hover:border-teal"
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-data text-[11.5px] font-semibold uppercase tracking-[0.06em] text-teal">
-                  {p.name} ↗
-                </p>
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${
-                    p.active && p.lastSuccess ? "bg-teal-soft" : "bg-rust"
-                  }`}
-                />
-              </div>
-              <p className="mt-1.5 text-[13px] text-muted">
-                {!p.active
-                  ? "Not active — schedule disabled"
-                  : p.lastSuccess
-                    ? `Last success ${formatRelativeTime(p.lastSuccess)}`
-                    : "Never succeeded"}
-                {` · ${p.repo.split("/")[1] ?? p.repo}`}
-              </p>
-            </a>
+              {!p.active
+                ? "Not active — schedule disabled"
+                : p.lastSuccess
+                  ? `Last success ${formatRelativeTime(p.lastSuccess)}`
+                  : "Never succeeded"}
+              {` · ${p.repo.split("/")[1] ?? p.repo}`}
+            </StatusCard>
           ))}
         </div>
       </section>
 
       <section className="mt-14">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Scheduled jobs
-        </h2>
+        <h2 className="mb-4 section-label">Scheduled jobs</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          {cronHealth.map((job) => {
-            const healthy = job.status === "ok" && !job.overdue;
-            return (
-              <div key={job.name} className="rounded-sm border border-line bg-surface p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-data text-[11.5px] font-semibold uppercase tracking-[0.06em] text-teal">
-                    {job.label}
-                  </p>
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${healthy ? "bg-teal-soft" : "bg-rust"}`}
-                  />
-                </div>
-                <p className="mt-1.5 text-[13px] text-muted">
-                  {job.lastRunAt
-                    ? `Last ran ${formatRelativeTime(job.lastRunAt)}`
-                    : "Never run"}
-                  {job.status === "error" && " · last run failed"}
-                  {job.overdue && job.lastRunAt && " · overdue"}
-                </p>
-              </div>
-            );
-          })}
+          {cronHealth.map((job) => (
+            <StatusCard
+              key={job.name}
+              title={job.label}
+              dot={job.status === "ok" && !job.overdue ? "bg-teal-soft" : "bg-rust"}
+            >
+              {job.lastRunAt ? `Last ran ${formatRelativeTime(job.lastRunAt)}` : "Never run"}
+              {job.status === "error" && " · last run failed"}
+              {job.overdue && job.lastRunAt && " · overdue"}
+            </StatusCard>
+          ))}
         </div>
       </section>
 
       {pipelineMetrics && (
         <section className="mt-14">
-          <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-            Pipeline metrics
-          </h2>
+          <h2 className="mb-4 section-label">Pipeline metrics</h2>
           <p className="mb-4 max-w-[60ch] text-[13px] text-muted">
             The writes above are metered by this site&apos;s own audit log. These are
             metered by a separate dbt Semantic Layer over my GitHub activity — same
@@ -183,9 +137,7 @@ export default async function AgentActivityPage() {
       )}
 
       <section className="mt-14">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Recent writes
-        </h2>
+        <h2 className="mb-4 section-label">Recent writes</h2>
         {entries.length === 0 ? (
           <p className="text-sm text-muted">Nothing logged yet.</p>
         ) : (

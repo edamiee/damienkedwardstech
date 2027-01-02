@@ -16,40 +16,25 @@ const AGENT_SOURCES = ["hermes", "agent"];
 // a placeholder if nothing agent-sourced has been published yet.
 export const getLatestHermesActivity = cache(async (): Promise<HermesActivity | null> => {
   const supabase = createAdminClient();
+  const latest = async (table: "posts" | "case_studies", section: string) => {
+    const { data } = await supabase
+      .from(table)
+      .select("title, slug, updated_at")
+      .eq("published", true)
+      .or(liveFilter())
+      .in("source", AGENT_SOURCES)
+      .order("updated_at", { ascending: false })
+      .limit(1);
+    return (data ?? []).map((row) => ({
+      title: row.title,
+      href: `${section}/${row.slug}`,
+      updatedAt: row.updated_at as string,
+    }));
+  };
 
-  const [{ data: posts }, { data: caseStudies }] = await Promise.all([
-    supabase
-      .from("posts")
-      .select("title, slug, updated_at")
-      .eq("published", true)
-      .or(liveFilter())
-      .in("source", AGENT_SOURCES)
-      .order("updated_at", { ascending: false })
-      .limit(1),
-    supabase
-      .from("case_studies")
-      .select("title, slug, updated_at")
-      .eq("published", true)
-      .or(liveFilter())
-      .in("source", AGENT_SOURCES)
-      .order("updated_at", { ascending: false })
-      .limit(1),
+  const candidates = await Promise.all([
+    latest("posts", "/writing"),
+    latest("case_studies", "/build-log"),
   ]);
-
-  const candidates: HermesActivity[] = [
-    ...(posts ?? []).map((p) => ({
-      title: p.title,
-      href: `/writing/${p.slug}`,
-      updatedAt: p.updated_at as string,
-    })),
-    ...(caseStudies ?? []).map((cs) => ({
-      title: cs.title,
-      href: `/build-log/${cs.slug}`,
-      updatedAt: cs.updated_at as string,
-    })),
-  ];
-
-  if (candidates.length === 0) return null;
-
-  return candidates.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  return candidates.flat().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null;
 });

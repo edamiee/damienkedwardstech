@@ -35,22 +35,10 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-
-  const publicAdminPaths = ["/admin/login"];
-  if (!user && path.startsWith("/admin") && !publicAdminPaths.includes(path)) {
+  const login = path.startsWith("/admin") ? "/admin/login" : "/projects/login";
+  if (!user && path !== login) {
     const url = request.nextUrl.clone();
-    url.pathname = "/admin/login";
-    return NextResponse.redirect(url);
-  }
-
-  const publicProjectPaths = ["/projects/login"];
-  if (
-    !user &&
-    path.startsWith("/projects") &&
-    !publicProjectPaths.includes(path)
-  ) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/projects/login";
+    url.pathname = login;
     return NextResponse.redirect(url);
   }
 

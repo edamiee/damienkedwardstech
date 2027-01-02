@@ -1,14 +1,11 @@
 import Link from "next/link";
 import { getSiteContent } from "@/lib/site-content";
-import { parsePairs, parseCapabilities, parseInlineLinks } from "@/lib/content-pairs";
+import { parsePairs, parseCapabilities, parseInlineLinks, splitList } from "@/lib/content-pairs";
 
 export default async function AboutPage() {
   const content = await getSiteContent();
   const paragraphs = content.about_body.split("\n").filter(Boolean);
-  const skills = content.about_skills
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const skills = splitList(content.about_skills, ",");
   const elsewhereLinks = parsePairs(content.about_elsewhere_links);
   const capabilities = parseCapabilities(content.about_capabilities);
 
@@ -67,9 +64,7 @@ export default async function AboutPage() {
 
       {capabilities.length > 0 && (
         <div className="mt-10">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-            What I do
-          </h2>
+          <h2 className="section-label">What I do</h2>
           <div className="mt-4 grid gap-6 sm:grid-cols-3">
             {capabilities.map((item) => (
               <div key={item.title}>
@@ -89,9 +84,7 @@ export default async function AboutPage() {
         </div>
       )}
 
-      <h2 className="mt-10 text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-        Skills &amp; tools
-      </h2>
+      <h2 className="mt-10 section-label">Skills &amp; tools</h2>
       <ul className="mt-3 flex flex-wrap gap-2 text-[13px]">
         {skills.map((skill) => (
           <li
@@ -105,9 +98,7 @@ export default async function AboutPage() {
 
       {elsewhereLinks.length > 0 && (
         <div className="mt-10">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-            Also published elsewhere
-          </h2>
+          <h2 className="section-label">Also published elsewhere</h2>
           <ul className="mt-3 flex flex-col gap-2">
             {elsewhereLinks.map((link) => (
               <li key={link.detail}>

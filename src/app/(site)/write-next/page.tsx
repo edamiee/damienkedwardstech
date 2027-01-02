@@ -6,11 +6,6 @@ export const revalidate = 60;
 
 const VOTER_COOKIE = "write_next_voter";
 
-const STATUS_LABELS: Record<string, string> = {
-  open: "Open",
-  writing: "In progress",
-};
-
 export default async function WriteNextPage() {
   const cookieStore = await cookies();
   const voterId = cookieStore.get(VOTER_COOKIE)?.value;
@@ -54,7 +49,7 @@ export default async function WriteNextPage() {
               <p className="text-sm">{topic.title}</p>
               {topic.status === "writing" && (
                 <span className="mt-1 inline-block rounded-sm border border-teal px-1.5 py-0.5 text-[10px] uppercase tracking-[0.06em] text-teal">
-                  {STATUS_LABELS[topic.status]}
+                  In progress
                 </span>
               )}
             </div>

@@ -36,28 +36,6 @@
   }
 }
 
-:root[data-theme="dark"] {
-  --bg: #0e211e;
-  --surface: #142b27;
-  --fg: #efe6d2;
-  --muted: #9cad9f;
-  --line: #2f4a44;
-  --teal: #8fd4c4;
-  --teal-soft: #2f4a44;
-  --rust: #e08159;
-}
-
-:root[data-theme="light"] {
-  --bg: #f1ecdf;
-  --surface: #f8f4e9;
-  --fg: #2a2620;
-  --muted: #6a6555;
-  --line: #cdbfa0;
-  --teal: #1f5c56;
-  --teal-soft: #a9c6be;
-  --rust: #a6522f;
-}
-
 /* Phosphor Terminal tokens — a single committed dark world (see block
    below), so these are plain constants rather than light/dark variants. */
 :root {
@@ -92,10 +70,6 @@
   --font-data: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
-* {
-  box-sizing: border-box;
-}
-
 html {
   scroll-behavior: smooth;
 }
@@ -116,6 +90,11 @@ body {
   a {
     color: inherit;
   }
+}
+
+/* The small teal heading above most sections. */
+@utility section-label {
+  @apply text-xs font-semibold uppercase tracking-[0.12em] text-teal;
 }
 
 :focus-visible {
@@ -153,10 +132,6 @@ body {
     color: #1a1a1a;
     text-decoration: underline;
   }
-
-  .prose a {
-    color: #1a1a1a;
-  }
 }
 
 /* One-shot hint on the 3D hero — tells first-time visitors it's live and
@@ -189,12 +164,6 @@ body {
   color: var(--term-fg);
   min-height: 100%;
   font-family: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
-}
-
-@layer base {
-  .theme-terminal a {
-    color: inherit;
-  }
 }
 
 .theme-terminal :focus-visible {

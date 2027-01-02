@@ -6,6 +6,7 @@ import {
   VENDOR_LABELS,
   PATTERN_CATEGORY_LABELS,
 } from "@/lib/research-findings";
+import { Chips, Sections } from "@/components/entry-parts";
 
 export const revalidate = 60;
 
@@ -46,48 +47,21 @@ export default async function ResearchFindingPage({ params }: PageProps<"/resear
         </span>
         <span className="text-muted">·</span>
         <span className="font-data text-[10.5px] text-muted">
-          {new Date(finding.found_at).toLocaleDateString(undefined, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
+          {new Date(finding.found_at).toLocaleDateString(undefined, { dateStyle: "long" })}
         </span>
       </div>
 
       <h1 className="mt-2 font-display text-3xl">{finding.title}</h1>
       <p className="mt-3 max-w-[60ch] text-[15.5px] text-muted">{finding.why_it_matters}</p>
 
-      {finding.stack_components.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {finding.stack_components.map((item) => (
-            <span
-              key={item}
-              className="rounded-sm border border-line bg-surface px-2.5 py-1 text-[11.5px] text-muted"
-            >
-              {item}
-            </span>
-          ))}
-        </div>
-      )}
+      <Chips items={finding.stack_components} className="mt-4" />
 
-      <div className="mt-10 flex flex-col gap-8">
-        <section className="border-l-2 border-teal pl-5">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-            What changed
-          </h2>
-          <p className="mt-2 max-w-[60ch] whitespace-pre-line text-[15.5px] leading-relaxed text-fg">
-            {finding.what_changed}
-          </p>
-        </section>
-        <section className="border-l-2 border-teal pl-5">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-            Why it matters
-          </h2>
-          <p className="mt-2 max-w-[60ch] whitespace-pre-line text-[15.5px] leading-relaxed text-fg">
-            {finding.why_it_matters}
-          </p>
-        </section>
-      </div>
+      <Sections
+        sections={[
+          { label: "What changed", body: finding.what_changed },
+          { label: "Why it matters", body: finding.why_it_matters },
+        ]}
+      />
 
       {finding.source_urls.length > 0 && (
         <div className="mt-14 border-t border-line pt-8">

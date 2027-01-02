@@ -2,14 +2,7 @@ import Link from "next/link";
 import { getSiteContent } from "@/lib/site-content";
 import { apiOperations, type ApiOperation } from "@/lib/openapi-spec";
 import { DEEP_DIVES } from "@/lib/deep-dives";
-import { parsePairs, type ContentPair } from "@/lib/content-pairs";
-
-function parseList(raw: string): string[] {
-  return raw
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
+import { parsePairs, splitList, type ContentPair } from "@/lib/content-pairs";
 
 // Derived rather than hand-labeled per route, so it can't drift from the
 // spec's actual `security` field. Falls back to scanning the description
@@ -26,9 +19,7 @@ function authLabel(op: ApiOperation): string {
 function ApiReference() {
   return (
     <div className="mt-10">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-        API reference
-      </h2>
+      <h2 className="section-label">API reference</h2>
       <p className="mt-2 max-w-[60ch] text-sm text-muted">
         Every route this site exposes, read straight from the same OpenAPI spec any tool can
         fetch at{" "}
@@ -99,12 +90,10 @@ function CardGrid({ items }: { items: ContentPair[] }) {
 // version was tall enough there for the floating chat button to overlap it.
 function FlowStage({
   eyebrow,
-  eyebrowColor,
   lines,
   emphasized,
 }: {
   eyebrow: string;
-  eyebrowColor: "rust" | "teal";
   lines: string[];
   emphasized?: boolean;
 }) {
@@ -116,7 +105,7 @@ function FlowStage({
     >
       <p
         className={`font-data text-[10.5px] uppercase tracking-[0.08em] ${
-          eyebrowColor === "rust" ? "text-rust" : "text-teal"
+          emphasized ? "text-teal" : "text-rust"
         }`}
       >
         {eyebrow}
@@ -145,11 +134,11 @@ function FlowDiagram({ sourceCount, surfaceCount }: { sourceCount: number; surfa
       aria-hidden="true"
       className="mt-8 grid grid-cols-1 items-center gap-2 rounded-sm border border-line bg-surface p-6 sm:grid-cols-[1fr_auto_1fr_auto_1fr]"
     >
-      <FlowStage eyebrow="Sources" eyebrowColor="rust" lines={[`${sourceCount} paths in`, "people & agents"]} />
+      <FlowStage eyebrow="Sources" lines={[`${sourceCount} paths in`, "people & agents"]} />
       <FlowArrow />
-      <FlowStage eyebrow="Core" eyebrowColor="teal" lines={["Postgres", "+ audit log"]} emphasized />
+      <FlowStage eyebrow="Core" lines={["Postgres", "+ audit log"]} emphasized />
       <FlowArrow />
-      <FlowStage eyebrow="Surfaces" eyebrowColor="rust" lines={[`${surfaceCount} ways out`, "visitors & agents"]} />
+      <FlowStage eyebrow="Surfaces" lines={[`${surfaceCount} ways out`, "visitors & agents"]} />
     </div>
   );
 }
@@ -158,7 +147,7 @@ export default async function HowItWorksPage() {
   const content = await getSiteContent();
   const sources = parsePairs(content.how_it_works_sources);
   const surfaces = parsePairs(content.how_it_works_surfaces);
-  const stack = parseList(content.how_it_works_stack);
+  const stack = splitList(content.how_it_works_stack);
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-16">
@@ -173,9 +162,7 @@ export default async function HowItWorksPage() {
       <FlowDiagram sourceCount={sources.length} surfaceCount={surfaces.length} />
 
       <div className="mt-14">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          1. Five ways content gets in
-        </h2>
+        <h2 className="section-label">1. Five ways content gets in</h2>
         <p className="mt-2 max-w-[60ch] text-sm text-muted">
           A person or an agent, over Telegram, MCP, or a browser — every path below ends up
           calling the same handful of functions.
@@ -215,9 +202,7 @@ export default async function HowItWorksPage() {
 
         <StageArrow />
 
-        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          2. How it gets found again
-        </h2>
+        <h2 className="section-label">2. How it gets found again</h2>
         <p className="mt-2 max-w-[60ch] text-sm text-muted">
           The same index backs every one of these — a visitor and an AI agent asking the same
           question get the same answer.
@@ -259,9 +244,7 @@ export default async function HowItWorksPage() {
       <ApiReference />
 
       <div className="mt-10">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Built with
-        </h2>
+        <h2 className="section-label">Built with</h2>
         <ul className="mt-3 flex flex-wrap gap-2 text-[13px]">
           {stack.map((item) => (
             <li key={item} className="rounded-sm border border-line bg-surface px-3 py-1.5">
@@ -272,9 +255,7 @@ export default async function HowItWorksPage() {
       </div>
 
       <div className="mt-10 border-t border-line pt-8">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">
-          Read the build log
-        </h2>
+        <h2 className="section-label">Read the build log</h2>
         <p className="mt-2 max-w-[58ch] text-sm text-muted">
           Each piece above has its own entry with the actual problem, approach, and outcome —
           including the mistakes.

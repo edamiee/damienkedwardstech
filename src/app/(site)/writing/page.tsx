@@ -4,19 +4,26 @@ import { liveFilter } from "@/lib/publish-filter";
 
 export const revalidate = 60;
 
+// Papers live on someone else's site, so they have none of the optional parts.
 type WritingItem = {
-  kind: "post" | "paper";
   title: string;
   blurb: string | null;
   date: string | null;
   href: string;
-  external: boolean;
-  coverImageUrl: string | null;
+  external?: boolean;
+  coverImageUrl?: string | null;
   tags: string[];
-  readingMinutes: number | null;
-  series: string | null;
+  readingMinutes?: number;
+  series?: string | null;
   isSitePost: boolean;
 };
+
+const chipClass = (active: boolean) =>
+  `rounded-sm border px-2.5 py-1 text-[11.5px] ${
+    active
+      ? "border-teal bg-teal text-ground"
+      : "border-line bg-surface text-muted hover:text-teal"
+  }`;
 
 export default async function WritingIndexPage({ searchParams }: PageProps<"/writing">) {
   const { tag, scope } = await searchParams;
@@ -41,12 +48,10 @@ export default async function WritingIndexPage({ searchParams }: PageProps<"/wri
 
   const allItems: WritingItem[] = [
     ...(posts ?? []).map((post) => ({
-      kind: "post" as const,
       title: post.title,
       blurb: post.excerpt,
       date: post.published_at,
       href: `/writing/${post.slug}`,
-      external: false,
       coverImageUrl: post.cover_image_url,
       tags: post.tags ?? [],
       readingMinutes: post.reading_minutes,
@@ -54,16 +59,12 @@ export default async function WritingIndexPage({ searchParams }: PageProps<"/wri
       isSitePost: post.is_site_post,
     })),
     ...(papers ?? []).map((paper) => ({
-      kind: "paper" as const,
       title: paper.title,
       blurb: paper.description,
       date: paper.published_at,
       href: paper.url,
       external: true,
-      coverImageUrl: null,
       tags: [],
-      readingMinutes: null,
-      series: null,
       isSitePost: false,
     })),
   ].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
@@ -75,12 +76,10 @@ export default async function WritingIndexPage({ searchParams }: PageProps<"/wri
       : allItems.filter((i) => i.isSitePost === (activeScope === "site"));
   const items = activeTag ? scoped.filter((i) => i.tags.includes(activeTag)) : scoped;
 
-  const buildHref = (next: { tag?: string | null; scope?: "all" | "site" | "other" }) => {
+  const buildHref = (tag: string | null, scope: string) => {
     const params = new URLSearchParams();
-    const nextTag = next.tag !== undefined ? next.tag : activeTag;
-    const nextScope = next.scope !== undefined ? next.scope : activeScope;
-    if (nextTag) params.set("tag", nextTag);
-    if (nextScope !== "all") params.set("scope", nextScope);
+    if (tag) params.set("tag", tag);
+    if (scope !== "all") params.set("scope", scope);
     const qs = params.toString();
     return qs ? `/writing?${qs}` : "/writing";
   };
@@ -106,15 +105,7 @@ export default async function WritingIndexPage({ searchParams }: PageProps<"/wri
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {(["all", "site", "other"] as const).map((s) => (
-          <Link
-            key={s}
-            href={buildHref({ scope: s })}
-            className={`rounded-sm border px-2.5 py-1 text-[11.5px] ${
-              s === activeScope
-                ? "border-teal bg-teal text-ground"
-                : "border-line bg-surface text-muted hover:text-teal"
-            }`}
-          >
+          <Link key={s} href={buildHref(activeTag, s)} className={chipClass(s === activeScope)}>
             {s === "all" ? "All" : s === "site" ? "About this site" : "Other topics"}
           </Link>
         ))}
@@ -125,12 +116,8 @@ export default async function WritingIndexPage({ searchParams }: PageProps<"/wri
           {allTags.map((t) => (
             <Link
               key={t}
-              href={buildHref({ tag: t === activeTag ? null : t })}
-              className={`rounded-sm border px-2.5 py-1 text-[11.5px] ${
-                t === activeTag
-                  ? "border-teal bg-teal text-ground"
-                  : "border-line bg-surface text-muted hover:text-teal"
-              }`}
+              href={buildHref(t === activeTag ? null : t, activeScope)}
+              className={chipClass(t === activeTag)}
             >
               {t}
             </Link>
@@ -158,7 +145,7 @@ export default async function WritingIndexPage({ searchParams }: PageProps<"/wri
                 )}
                 <span>
                   <span className="font-data text-[10.5px] uppercase tracking-[0.08em] text-rust">
-                    {item.kind === "post" ? "Post" : "Document"}
+                    {item.external ? "Document" : "Post"}
                     {item.isSitePost && (
                       <span className="text-teal"> · Site note</span>
                     )}
